@@ -1,0 +1,28 @@
+project-map:
+  "Billable Aero Eng Support": "AERO ENG. SUPPORT (4001019 0060)"
+  "Billable SLM Support": "SLM SUPPORT (4001019 0130)"
+  "Support Infrastr (AERO AGGW M2M RFS)": "Support Infrastr"
+  "SLM Overhead (4001019 0110)": "SLM Overhead (4001019 0110)"
+  "PMO": "PMO"
+  "Billable AGGW IRIS ENG Support": "AGGW IRIS ENG Support ()"
+position-map:
+  "Intermediate Software Developer": EngI
+  "Intermediate Software Developer II": EngI
+  "Junior Software Developer": EngJ
+  "Senior Systems Designer": EngSys
+  "Senior Software Developer": EngS
+charge-rates:
+  "EngI": 50
+  "EngJ": 40
+  "EngSys": 60
+  "EngS": 70
+description-replacements:
+  "GXRRMSUP-492: SLM Client Too Slow to Fet": "GXRRMSUP-478"
+  "GXRRMSUP-497: Add “ID” (obj_id) to the l": "GXRRMSUP-497"
+  "GXRRMSUP-492: SLM Client Too Slow to Fet": "GXRRMSUP-492"
+  "GXRRMSUP-482 Terminal switcher queue han": "GXRRMSUP-482"
+  "- GXRRMSUP-509: A satellite with a GX-NM": "GXRRMSUP-509"
+  "GXRRMSUP-359 TESTING: Terminal Command H": "GXRRMSUP-359"
+  "GXRRMSUP-512 Site Investigation and reco": "GXRRMSUP-512"
+  
+  
