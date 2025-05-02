@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+###############################################################################
+# Copyright 2025 Calian Ltd., Saskatoon, Canada.                              #
+# All rights reserved.                                                        #
+###############################################################################
+import argparse
+import yaml
+import sys
+
+from collections import namedtuple
+from openpyxl import load_workbook
+from datetime import datetime
+from xlsxwriter import Workbook
+from xlsxwriter.utility import xl_rowcol_to_cell
+
+MIN_COLUMN_WIDTH = 10
+
+class ConfigSettings:
+
+    def __init__(self, config_data):
+        self.project_map = config_data["project-map"]
+        self.position_map = config_data["position-map"]
+        self.charge_rates = config_data["charge-rates"]
+        self.description_replacements = config_data["description-replacements"]
+
+    def __str__(self):
+        return str(self.project_map) + str(self.position_map) + str(self.charge_rates) + str(self.description_replacements)
+    
+WorkItem = namedtuple("WorkItem", ["date", "hours", "description", "position"])
+Project = namedtuple("Project", ["name", "work_items"])
+WorkMonth = namedtuple("WorkMonth", ["month", "projects"])
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Generate a support report spreadsheet using a given yml configuration file and input spreadsheet containing support ticket data.",
+        formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+
+    parser.add_argument(
+        "input_spreadsheet",
+        type=str,
+        metavar="spreadsheet.xlsx",
+        help="Path to the input spreadsheet containing the support ticket data."
+    )
+
+    parser.add_argument(
+        "config_file",
+        type=str,
+        metavar="config.yml",
+        help="A yaml configuration file that maps values from the input spreadsheet to the output spreadsheet."
+    )
+
+    parser.add_argument(
+        "output_file",
+        type=str,
+        metavar="output.xlsx",
+        help="The output xlsx file."
+    )
+
+    return parser.parse_args()
+
+def read_config(config_file):
+    with open(config_file, 'r') as file:
+        config_data = yaml.safe_load(file)
+    return ConfigSettings(config_data)
+
+def month_from_date(date):
+    return datetime(date.year, date.month, 1)
+
+def project_with_replacements(config, data_row):
+    try:
+        project_name = config.project_map[data_row[5]]
+    except KeyError:
+        project_name = data_row[5]
+    
+    return Project(project_name, [])
+
+def work_item_with_replacements(config, data_row):
+    try:
+        position_name = config.position_map[data_row[4]]
+    except KeyError:
+        position_name = data_row[4]
+
+    try:
+        description = config.description_replacements[data_row[3]]
+    except KeyError:
+        description = data_row[3]
+
+    return WorkItem(data_row[0], int(data_row[2]), description, position_name)
+
+def read_input(input_spreadsheet, config):
+    wb = load_workbook(input_spreadsheet)
+    ws = wb.active
+    iter = ws.iter_rows(values_only=True)
+    next(iter)
+
+    position_names = set()
+    projects = {}
+    work_months = {}
+    for row in iter:
+        if not row[4]:
+            continue
+        if not row[5].casefold() in (project_name.casefold() for project_name in config.project_map.keys()):
+            continue
+
+        month = month_from_date(row[0])
+        month_project_name_tuple = (month, row[5])
+        
+        try:
+            work_month = work_months[month]
+        except KeyError:
+            work_month = WorkMonth(month, [])
+            work_months[month] = work_month
+
+        try:
+            project = projects[month_project_name_tuple]
+        except KeyError:
+            project = project_with_replacements(config, row)
+            projects[month_project_name_tuple] = project
+            work_month.projects.append(project)
+
+        work_item = work_item_with_replacements(config, row)
+        project.work_items.append(work_item)
+
+        position_names.add(work_item.position)
+    
+    return list(work_months.values()), sorted(list(position_names))
+
+def get_total_subtask_formula(total_hours_row, charge_rates, position_names):
+    formula = "="
+
+    for i, position in enumerate(position_names):
+        try:
+            rate = int(charge_rates[position])
+        except KeyError:
+            rate = 0
+        formula += "{}*{}".format(xl_rowcol_to_cell(total_hours_row, i + 1), rate)
+        formula += " + "
+
+    return formula[:-3]        
+
+def add_project_to_worksheet(ws, current_row, project, charge_rates, position_names, cell_formats):
+    ws.write(current_row, 0, "Item/Task", cell_formats["bold_gray_bg"])
+    for i, position in enumerate(position_names):
+        ws.write(current_row, i + 1, position, cell_formats["bold_gray_bg"])
+    ws.write(current_row, len(position_names) + 1, "Descriptions", cell_formats["bold_gray_bg"])
+    current_row += 1
+
+    ws.write(current_row, 0, project.name, cell_formats["bold_yellow_bg"])
+    for i in range(1, len(position_names) + 2):
+        ws.write(current_row, i, "", cell_formats["bold_yellow_bg"])
+    current_row += 1
+
+    for work_item in project.work_items:
+        for i, position in enumerate(position_names):
+            if position == work_item.position:
+                ws.write_number(current_row, i + 1, work_item.hours, cell_formats["borders"])
+            else:
+                ws.write(current_row, i + 1, "", cell_formats["borders"])
+        ws.write(current_row, len(position_names) + 1, work_item.description)
+        current_row += 1
+
+    ws.write(current_row, 0, "Total hours:", cell_formats["bold"])
+    for i in range(1, len(position_names) + 1):
+        total_hours_formula = "=SUM({}:{})".format(xl_rowcol_to_cell(current_row - len(project.work_items), i), xl_rowcol_to_cell(current_row - 1, i))
+        ws.write_formula(current_row, i, total_hours_formula, cell_formats["borders"], '')
+    current_row += 1
+
+    ws.write(current_row, 0, "Total Subtask ($):", cell_formats["bold"])
+    total_subtask_formula = get_total_subtask_formula(current_row - 1, charge_rates, position_names)
+    ws.write_formula(current_row, 1, total_subtask_formula, cell_formats["gray_bg"], '')
+    current_row += 1
+
+    return current_row
+
+def get_all_total_hours_cells_for_position(position_column, projects):
+    total_project_hour_cells = []
+    current_row = 5
+
+    for project in projects:
+        current_row += len(project.work_items)
+        total_project_hour_cells.append(xl_rowcol_to_cell(current_row, position_column))
+        current_row += 5
+
+    return total_project_hour_cells
+
+def create_worksheet_for_month(workbook, position_names, work_month, charge_rates, cell_formats):
+    ws = workbook.add_worksheet(work_month.month.strftime('%b %Y'))
+
+    ws.merge_range(0, 0, 0, len(position_names) + 1, "Detailed Labour", cell_formats["bold_centered"])
+    current_row = 2
+
+    ws.merge_range(current_row, 0, current_row, len(position_names) + 1, "Category & Hours", cell_formats["bold_gray_bg_centered"])
+    current_row += 1
+
+    for project in work_month.projects:
+        current_row = add_project_to_worksheet(ws, current_row, project, charge_rates, position_names, cell_formats)
+        current_row += 1
+    
+    ws.merge_range(current_row, 0, current_row, len(position_names), "Summary", cell_formats["bold_centered"])
+    current_row += 1
+
+    for i, position in enumerate(position_names):
+        ws.write(current_row, i + 1, position, cell_formats["bold_gray_bg"])
+    current_row += 1
+
+    ws.write(current_row, 0, "Total Hours")
+    for i in range(1, len(position_names) + 1):
+        total_project_hours_cells = get_all_total_hours_cells_for_position(i, work_month.projects)
+        ws.write_formula(current_row, i, "=SUM({})".format(",".join(total_project_hours_cells)), cell_formats["borders"], '')
+    current_row += 1
+
+    ws.write(current_row, 0, "Labour rate ($/hr)")
+    for i, position in enumerate(position_names):
+        try:
+            rate = int(charge_rates[position])
+        except KeyError:
+            rate = 0
+        ws.write_number(current_row, i + 1, rate, cell_formats["borders"])
+    current_row += 1
+
+    ws.write(current_row, 0, "Total Labour $")
+    for i in range(1, len(position_names) + 1):
+        total_labour_formula = "={}*{}".format(xl_rowcol_to_cell(current_row - 2, i), xl_rowcol_to_cell(current_row - 1, i))
+        ws.write_formula(current_row, i, total_labour_formula, cell_formats["borders"], '')
+    current_row += 2
+
+    ws.write(current_row, 0, "Grand Total $")
+    grand_total_formula = "=SUM({}:{})".format(xl_rowcol_to_cell(current_row - 2, 1), xl_rowcol_to_cell(current_row - 2, len(position_names)))
+    ws.write_formula(current_row, 1, grand_total_formula, value='')
+
+    ws.autofit()
+    for col_num in ws.col_info:
+        width = ws.col_info[col_num][0]
+        cell_format = ws.col_info[col_num][1]
+        if width < MIN_COLUMN_WIDTH:
+            width = MIN_COLUMN_WIDTH
+        ws.set_column(col_num, col_num, width, cell_format)
+
+def generate_spreadsheet(charge_rates, work_months, position_names, output_file):
+    workbook  = Workbook(output_file)
+    cell_formats = {
+        "bold": workbook.add_format({'bold': True}),
+        "bold_centered": workbook.add_format({'bold': True, 'align': 'center'}),
+        "bold_gray_bg": workbook.add_format({'bold': True, 'bg_color': '#dddddd'}),
+        "bold_gray_bg_centered": workbook.add_format({'bold': True, 'bg_color': '#dddddd', 'align': 'center'}),
+        "gray_bg": workbook.add_format({'bg_color': '#dddddd'}),
+        "bold_yellow_bg": workbook.add_format({'bold': True, 'bg_color': '#ffffd7'}),
+        "borders": workbook.add_format({'border': 1})
+    }
+
+    for work_month in work_months:
+        create_worksheet_for_month(workbook, position_names, work_month, charge_rates, cell_formats)
+
+    workbook.close()
+
+if __name__ == '__main__':
+    args = parse_args()
+
+    try:
+        config = read_config(args.config_file)
+    except:
+        print("An error occurred while reading the yaml configuration file. It may be formatted incorrectly.", file=sys.stderr)
+        raise
+
+    try:
+        work_months, position_names = read_input(args.input_spreadsheet, config)
+    except:
+        print("An error occurred while reading the input spreadsheet file.", file=sys.stderr)
+        raise
+
+    generate_spreadsheet(config.charge_rates, work_months, position_names, args.output_file)
