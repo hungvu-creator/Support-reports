@@ -124,22 +124,9 @@ def read_input(input_spreadsheet, config):
 
         position_names.add(work_item.position)
     
-    return list(work_months.values()), sorted(list(position_names))
+    return list(work_months.values()), sorted(list(position_names))   
 
-def get_total_subtask_formula(total_hours_row, charge_rates, position_names):
-    formula = "="
-
-    for i, position in enumerate(position_names):
-        try:
-            rate = int(charge_rates[position])
-        except KeyError:
-            rate = 0
-        formula += "{}*{}".format(xl_rowcol_to_cell(total_hours_row, i + 1), rate)
-        formula += " + "
-
-    return formula[:-3]        
-
-def add_project_to_worksheet(ws, current_row, project, charge_rates, position_names, cell_formats):
+def add_project_to_worksheet(ws, current_row, project, position_names, cell_formats):
     ws.write(current_row, 0, "Item/Task", cell_formats["bold_gray_bg"])
     for i, position in enumerate(position_names):
         ws.write(current_row, i + 1, position, cell_formats["bold_gray_bg"])
@@ -167,9 +154,6 @@ def add_project_to_worksheet(ws, current_row, project, charge_rates, position_na
     current_row += 1
 
     ws.write(current_row, 0, "Total Subtask ($):", cell_formats["bold"])
-    total_subtask_formula = get_total_subtask_formula(current_row - 1, charge_rates, position_names)
-    ws.write_formula(current_row, 1, total_subtask_formula, cell_formats["gray_bg"], '')
-    current_row += 1
 
     return current_row
 
@@ -184,6 +168,17 @@ def get_all_total_hours_cells_for_position(position_column, projects):
 
     return total_project_hour_cells
 
+def write_total_subtask_formula(ws, num_positions, total_subtask_row, charge_rates_row, cell_formats):
+    total_subtask_formula = "="
+
+    for i in range(1, num_positions + 1):
+        total_subtask_formula += "{}*{}".format(xl_rowcol_to_cell(total_subtask_row - 1, i), xl_rowcol_to_cell(charge_rates_row, i))
+        total_subtask_formula += " + "
+
+    total_subtask_formula = total_subtask_formula[:-3]
+
+    ws.write_formula(total_subtask_row, 1, total_subtask_formula, cell_formats["gray_bg"], '')
+
 def create_worksheet_for_month(workbook, position_names, work_month, charge_rates, cell_formats):
     ws = workbook.add_worksheet(work_month.month.strftime('%b %Y'))
     ws.set_tab_color("yellow")
@@ -194,9 +189,11 @@ def create_worksheet_for_month(workbook, position_names, work_month, charge_rate
     ws.merge_range(current_row, 0, current_row, len(position_names) + 1, "Category & Hours", cell_formats["bold_gray_bg_centered"])
     current_row += 1
 
+    total_subtask_rows = []
     for project in work_month.projects:
-        current_row = add_project_to_worksheet(ws, current_row, project, charge_rates, position_names, cell_formats)
-        current_row += 1
+        current_row = add_project_to_worksheet(ws, current_row, project, position_names, cell_formats)
+        total_subtask_rows.append(current_row)
+        current_row += 2
     
     ws.merge_range(current_row, 0, current_row, len(position_names), "Summary", cell_formats["bold_centered"])
     current_row += 1
@@ -218,6 +215,9 @@ def create_worksheet_for_month(workbook, position_names, work_month, charge_rate
         except KeyError:
             rate = 0
         ws.write_number(current_row, i + 1, rate, cell_formats["borders"])
+
+    for row in total_subtask_rows:
+        write_total_subtask_formula(ws, len(position_names), row, current_row, cell_formats)
     current_row += 1
 
     ws.write(current_row, 0, "Total Labour $")
