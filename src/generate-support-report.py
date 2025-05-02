@@ -226,9 +226,9 @@ def create_worksheet_for_month(workbook, position_names, work_month, charge_rate
         ws.write_formula(current_row, i, total_labour_formula, cell_formats["borders"], '')
     current_row += 2
 
-    ws.write(current_row, 0, "Grand Total $")
+    ws.write(current_row, 0, "Grand Total $", cell_formats["bold"])
     grand_total_formula = "=SUM({}:{})".format(xl_rowcol_to_cell(current_row - 2, 1), xl_rowcol_to_cell(current_row - 2, len(position_names)))
-    ws.write_formula(current_row, 1, grand_total_formula, value='')
+    ws.write_formula(current_row, 1, grand_total_formula, cell_formats["bold"], '')
 
     ws.autofit()
     for col_num in ws.col_info:
