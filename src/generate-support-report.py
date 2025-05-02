@@ -186,6 +186,7 @@ def get_all_total_hours_cells_for_position(position_column, projects):
 
 def create_worksheet_for_month(workbook, position_names, work_month, charge_rates, cell_formats):
     ws = workbook.add_worksheet(work_month.month.strftime('%b %Y'))
+    ws.set_tab_color("yellow")
 
     ws.merge_range(0, 0, 0, len(position_names) + 1, "Detailed Labour", cell_formats["bold_centered"])
     current_row = 2
