@@ -1,0 +1,4 @@
+#!/bin/bash
+SETUP_DIR=$( cd "$(dirname "${BASH_SOURCE[0]}")" ; pwd -P )
+python -m venv "$SETUP_DIR"/../venv
+"$SETUP_DIR"/../venv/bin/pip install -r "$SETUP_DIR"/requirements.txt
