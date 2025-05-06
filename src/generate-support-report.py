@@ -16,12 +16,12 @@ from xlsxwriter.utility import xl_rowcol_to_cell
 MIN_COLUMN_WIDTH = 10
 
 class ConfigSettings:
-
     def __init__(self, config_data):
-        self.project_map = config_data["project-map"]
-        self.position_map = config_data["position-map"]
-        self.charge_rates = config_data["charge-rates"]
-        self.description_replacements = config_data["description-replacements"]
+        self.project_map = {k.lower():v for k,v in config_data["project-map"].items()}
+        self.project_map = {k.lower():v for k,v in config_data["project-map"].items()}
+        self.position_map = {k.lower():v for k,v in config_data["position-map"].items()}
+        self.charge_rates = {k.lower():v for k,v in config_data["charge-rates"].items()}
+        self.description_replacements = {k.lower():v for k,v in config_data["description-replacements"].items()}
 
     def __str__(self):
         return str(self.project_map) + str(self.position_map) + str(self.charge_rates) + str(self.description_replacements)
@@ -77,12 +77,12 @@ def project_with_replacements(config, data_row):
 
 def work_item_with_replacements(config, data_row):
     try:
-        position_name = config.position_map[data_row[4]]
+        position_name = config.position_map[data_row[4].lower()]
     except KeyError:
         position_name = data_row[4]
 
     try:
-        description = config.description_replacements[data_row[3]]
+        description = config.description_replacements[data_row[3].lower()]
     except KeyError:
         description = data_row[3]
 
