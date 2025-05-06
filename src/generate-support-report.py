@@ -86,7 +86,7 @@ def work_item_with_replacements(config, data_row):
     except KeyError:
         description = data_row[3]
 
-    return WorkItem(data_row[0], int(data_row[2]), description, position_name)
+    return WorkItem(data_row[0], float(data_row[2]), description, position_name)
 
 def read_input(input_spreadsheet, config):
     wb = load_workbook(input_spreadsheet)
@@ -211,7 +211,7 @@ def create_worksheet_for_month(workbook, position_names, work_month, charge_rate
     ws.write(current_row, 0, "Labour rate ($/hr)")
     for i, position in enumerate(position_names):
         try:
-            rate = int(charge_rates[position])
+            rate = float(charge_rates[position.lower()])
         except KeyError:
             rate = 0
         ws.write_number(current_row, i + 1, rate, cell_formats["borders"])
