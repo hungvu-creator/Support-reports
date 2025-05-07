@@ -341,6 +341,155 @@ def create_summary_worksheet(workbook, work_months, project_names, num_positions
 
     adjust_column_widths_for_worksheet(ws)
 
+def write_labour_rates_breakdown(ws, position_names, charge_rates, cell_formats):
+    current_row = 0
+    labour_category_column = len(position_names) * 2 + 3
+    labour_rate_column = len(position_names) * 2 + 4
+
+    ws.write(current_row, labour_category_column, "Labour Category", cell_formats["bold_gray_bg"])
+    ws.write(current_row, labour_rate_column, "T&M Labour Rate", cell_formats["bold_gray_bg"])
+    current_row += 1
+
+    for position in position_names:
+        ws.write(current_row, labour_category_column, position)
+        try:
+            rate = float(charge_rates[position.lower()])
+        except KeyError:
+            rate = 0
+        ws.write(current_row, labour_rate_column, rate)
+        current_row += 1
+
+    return labour_rate_column
+
+def row_format(current_row, cell_formats, bold=False, currency=False):
+    format = ""
+
+    if bold:
+        format += "bold_"
+
+    if current_row % 2 == 0:
+        format += "light_gray_stripe"
+    else:
+        format += "dark_gray_stripe"
+
+    if currency:
+        format += "_currency"
+
+    return cell_formats[format]
+
+def create_project_summary_worksheet(workbook, work_months, project_name, position_names, charge_rates, cell_formats):
+    worksheet_name = "Summary - {}".format(project_name)
+    worksheet_name = worksheet_name[:31]
+    ws = workbook.add_worksheet(worksheet_name)
+    current_row = 0
+
+    labour_rate_column = write_labour_rates_breakdown(ws, position_names, charge_rates, cell_formats)
+    total_dollars_spent_column = labour_rate_column - 3
+
+    ws.write(current_row, 0, "Row Labels", cell_formats["bold_dark_gray_bg_white_font"])
+    for i, position_name in enumerate(position_names):
+        ws.write(current_row, i + 1, "Sum of T&M Hours {}".format(position_name), cell_formats["bold_dark_gray_bg_white_font"])
+    for i, position_name in enumerate(position_names):
+        ws.write(current_row, i + len(position_names) + 1, "Sum of T&M Dollars {}".format(position_name), cell_formats["bold_dark_gray_bg_white_font"])
+    ws.write(current_row, len(position_names) * 2 + 1, "Total Dollars Spent", cell_formats["bold_dark_gray_bg_white_font"])
+    current_row += 1
+
+    total_for_month_rows = []
+    for work_month in work_months:
+        monthly_worksheet_name = work_month.month.strftime('%b %Y')
+        try:
+            project = work_month.projects[project_name]
+        except KeyError:
+            continue
+        work_item_descriptions = set()
+        for work_item in project.work_items:
+            work_item_descriptions.add(work_item.description)
+
+        for i, work_item_description in enumerate(sorted(list(work_item_descriptions))):
+            current_row_format = row_format(current_row, cell_formats)
+            current_row_currency_format = row_format(current_row, cell_formats, currency=True)
+            ws.write(current_row, 0, work_item_description, current_row_format)
+
+            for i in range(1, len(position_names) + 1):
+                labour_hours_for_position_and_work_description_formula = "=SUMIF('{monthly_worksheet}'!{0}:{1}, {2}, '{monthly_worksheet}'!{3}:{4})".format(
+                    xl_rowcol_to_cell(project.total_charges_row - len(project.work_items) - 1, len(position_names) + 1),
+                    xl_rowcol_to_cell(project.total_charges_row - 2, len(position_names) + 1),
+                    xl_rowcol_to_cell(current_row, 0),
+                    xl_rowcol_to_cell(project.total_charges_row - len(project.work_items) - 1, i),
+                    xl_rowcol_to_cell(project.total_charges_row - 2, i),
+                    monthly_worksheet=monthly_worksheet_name
+                )
+                ws.write_formula(current_row, i, labour_hours_for_position_and_work_description_formula, current_row_format, '')
+
+            for i in range(1, len(position_names) + 1):
+                labour_hours_for_position_and_work_description_formula = "={}*{}".format(
+                    xl_rowcol_to_cell(current_row, i),
+                    xl_rowcol_to_cell(i, labour_rate_column)
+                )
+                ws.write_formula(current_row, i + len(position_names), labour_hours_for_position_and_work_description_formula, current_row_currency_format, '')
+
+            total_dollars_spent_formula = "=SUM({}:{})".format(
+                xl_rowcol_to_cell(current_row, total_dollars_spent_column - len(position_names)),
+                xl_rowcol_to_cell(current_row, total_dollars_spent_column - 1)
+            )
+            ws.write_formula(current_row, labour_rate_column - 3, total_dollars_spent_formula, current_row_currency_format, '')
+
+            current_row += 1
+
+        current_row_format = row_format(current_row, cell_formats, bold=True)
+        current_row_currency_format = row_format(current_row, cell_formats, bold=True, currency=True)
+            
+        total_for_month_rows.append(current_row)
+        ws.write(current_row, 0, "{} Total".format(monthly_worksheet_name), current_row_format)
+
+        for i in range(1, len(position_names) + 1):
+            monthly_hours_total_formula = "=SUM({}:{})".format(
+                xl_rowcol_to_cell(current_row - len(work_item_descriptions), i),
+                xl_rowcol_to_cell(current_row - 1, i)
+            )
+            ws.write_formula(current_row, i, monthly_hours_total_formula, current_row_format, '')
+
+        for i in range(1, len(position_names) + 1):
+            monthly_hours_total_formula = "=SUM({}:{})".format(
+                xl_rowcol_to_cell(current_row - len(work_item_descriptions), i + len(position_names)),
+                xl_rowcol_to_cell(current_row - 1, i + len(position_names))
+            )
+            ws.write_formula(current_row, i + len(position_names), monthly_hours_total_formula, current_row_currency_format, '')
+
+        total_dollars_spent_formula = "=SUM({}:{})".format(
+            xl_rowcol_to_cell(current_row, total_dollars_spent_column - len(position_names)),
+            xl_rowcol_to_cell(current_row, total_dollars_spent_column - 1)
+        )
+        ws.write_formula(current_row, labour_rate_column - 3, total_dollars_spent_formula, current_row_currency_format, '')
+
+        current_row += 1
+
+    current_row_format = cell_formats["bold_dark_gray_bg_white_font"]
+    current_row_currency_format = cell_formats["bold_dark_gray_bg_white_font_currency"]
+    ws.write(current_row, 0, "Grand Total", current_row_format)
+
+    for i in range(1, len(position_names) + 1):
+        cells_to_sum = []
+        for row in total_for_month_rows:
+            cells_to_sum.append(xl_rowcol_to_cell(row, i))
+        grand_total_formula = "=SUM({})".format(",".join(cells_to_sum))
+        ws.write_formula(current_row, i, grand_total_formula, current_row_format, '')
+
+    for i in range(1, len(position_names) + 1):
+        cells_to_sum = []
+        for row in total_for_month_rows:
+            cells_to_sum.append(xl_rowcol_to_cell(row, i + len(position_names)))
+        grand_total_formula = "=SUM({})".format(",".join(cells_to_sum))
+        ws.write_formula(current_row, i + len(position_names), grand_total_formula, current_row_currency_format, '')
+
+    cells_to_sum = []
+    for row in total_for_month_rows:
+        cells_to_sum.append(xl_rowcol_to_cell(row, i + len(position_names) + 1))
+    grand_total_formula = "=SUM({})".format(",".join(cells_to_sum))
+    ws.write_formula(current_row, total_dollars_spent_column, grand_total_formula, current_row_currency_format, '')
+
+    adjust_column_widths_for_worksheet(ws)
+
 def generate_spreadsheet(charge_rates, work_months, position_names, project_names, output_file):
     workbook  = Workbook(output_file)
     cell_formats = {
@@ -352,13 +501,26 @@ def generate_spreadsheet(charge_rates, work_months, position_names, project_name
         "bold_yellow_bg": workbook.add_format({'bold': True, 'bg_color': '#ffffd7'}),
         "bold_green_bg_borders": workbook.add_format({'bold': True, 'bg_color': '#dde8cb', 'border': 1}),
         "borders": workbook.add_format({'border': 1}),
-        "bold_borders": workbook.add_format({'bold': True, 'border': 1})
+        "bold_borders": workbook.add_format({'bold': True, 'border': 1}),
+        "bold_dark_gray_bg_white_font": workbook.add_format({'bold': True, 'bg_color': '#666666', 'font_color': '#ffffff'}),
+        "bold_dark_gray_bg_white_font_currency": workbook.add_format({'bold': True, 'bg_color': '#666666', 'font_color': '#ffffff', 'num_format': '[$$-1009]#,##0;-[$$-1009]#,##0'}),
+        "light_gray_stripe": workbook.add_format({'bg_color': '#cccccc'}),
+        "dark_gray_stripe": workbook.add_format({'bg_color': '#999999'}),
+        "light_gray_stripe_currency": workbook.add_format({'bg_color': '#cccccc', 'num_format': '[$$-1009]#,##0;-[$$-1009]#,##0'}),
+        "dark_gray_stripe_currency": workbook.add_format({'bg_color': '#999999', 'num_format': '[$$-1009]#,##0;-[$$-1009]#,##0'}),
+        "bold_light_gray_stripe": workbook.add_format({'bg_color': '#cccccc', 'bold': True}),
+        "bold_dark_gray_stripe": workbook.add_format({'bg_color': '#999999', 'bold': True}),
+        "bold_light_gray_stripe_currency": workbook.add_format({'bg_color': '#cccccc', 'bold': True, 'num_format': '[$$-1009]#,##0;-[$$-1009]#,##0'}),
+        "bold_dark_gray_stripe_currency": workbook.add_format({'bg_color': '#999999', 'bold': True, 'num_format': '[$$-1009]#,##0;-[$$-1009]#,##0'})
     }
 
     for work_month in work_months:
         create_worksheet_for_month(workbook, position_names, work_month, charge_rates, cell_formats)
 
     create_summary_worksheet(workbook, work_months, project_names, len(position_names), cell_formats)
+
+    for project_name in project_names:
+        create_project_summary_worksheet(workbook, work_months, project_name, position_names, charge_rates, cell_formats)
 
     workbook.close()
 
