@@ -194,7 +194,7 @@ def write_total_subtask_formula(ws, num_positions, total_subtask_row, charge_rat
 
     total_subtask_formula = total_subtask_formula[:-3]
 
-    ws.write_formula(total_subtask_row, 1, total_subtask_formula, cell_formats["gray_bg"], '')
+    ws.write_formula(total_subtask_row, 1, total_subtask_formula, cell_formats["gray_bg_currency"], '')
 
 def adjust_column_widths_for_worksheet(ws):
     ws.autofit()
@@ -240,7 +240,7 @@ def create_worksheet_for_month(workbook, position_names, work_month, charge_rate
             rate = float(charge_rates[position.lower()])
         except KeyError:
             rate = 0
-        ws.write_number(current_row, i + 1, rate, cell_formats["borders"])
+        ws.write_number(current_row, i + 1, rate, cell_formats["borders_currency"])
 
     for row in total_subtask_rows:
         write_total_subtask_formula(ws, len(position_names), row, current_row, cell_formats)
@@ -249,12 +249,12 @@ def create_worksheet_for_month(workbook, position_names, work_month, charge_rate
     ws.write(current_row, 0, "Total Labour $")
     for i in range(1, len(position_names) + 1):
         total_labour_formula = "={}*{}".format(xl_rowcol_to_cell(current_row - 2, i), xl_rowcol_to_cell(current_row - 1, i))
-        ws.write_formula(current_row, i, total_labour_formula, cell_formats["borders"], '')
+        ws.write_formula(current_row, i, total_labour_formula, cell_formats["borders_currency"], '')
     current_row += 2
 
     ws.write(current_row, 0, "Grand Total $", cell_formats["bold"])
     grand_total_formula = "=SUM({}:{})".format(xl_rowcol_to_cell(current_row - 2, 1), xl_rowcol_to_cell(current_row - 2, len(position_names)))
-    ws.write_formula(current_row, 1, grand_total_formula, cell_formats["bold"], '')
+    ws.write_formula(current_row, 1, grand_total_formula, cell_formats["bold_currency"], '')
 
     adjust_column_widths_for_worksheet(ws)
 
@@ -317,18 +317,18 @@ def create_summary_worksheet(workbook, work_months, project_names, num_positions
             try:
                 project = work_month.projects[project_name]
             except KeyError:
-                ws.write(current_row, i + 1, 0, cell_formats["borders"])
+                ws.write(current_row, i + 1, 0, cell_formats["borders_currency"])
                 continue
             total_charges_for_project_for_month_formula = "'{}'!{}".format(
                 work_month.month.strftime('%b %Y'),
                 xl_rowcol_to_cell(project.total_charges_row, 1)
             )
-            ws.write_formula(current_row, i + 1, total_charges_for_project_for_month_formula, cell_formats["borders"], '')
+            ws.write_formula(current_row, i + 1, total_charges_for_project_for_month_formula, cell_formats["borders_currency"], '')
         total_charges_for_project_formula = "=SUM({}:{})".format(
             xl_rowcol_to_cell(current_row, 1),
             xl_rowcol_to_cell(current_row, len(work_months))
         )
-        ws.write_formula(current_row, len(work_months) + 1, total_charges_for_project_formula, cell_formats["borders"], '')
+        ws.write_formula(current_row, len(work_months) + 1, total_charges_for_project_formula, cell_formats["borders_currency"], '')
         current_row += 1
 
     ws.write(current_row, 0, "Total:", cell_formats["bold_green_bg_borders"])
@@ -337,7 +337,7 @@ def create_summary_worksheet(workbook, work_months, project_names, num_positions
             xl_rowcol_to_cell(current_row - len(project_names), i),
             xl_rowcol_to_cell(current_row - 1, i)
         )
-        ws.write_formula(current_row, i, total_charges_for_month_formula, cell_formats["bold_green_bg_borders"], '')
+        ws.write_formula(current_row, i, total_charges_for_month_formula, cell_formats["bold_green_bg_borders_currency"], '')
 
     adjust_column_widths_for_worksheet(ws)
 
@@ -356,7 +356,7 @@ def write_labour_rates_breakdown(ws, position_names, charge_rates, cell_formats)
             rate = float(charge_rates[position.lower()])
         except KeyError:
             rate = 0
-        ws.write(current_row, labour_rate_column, rate)
+        ws.write(current_row, labour_rate_column, rate, cell_formats["currency"])
         current_row += 1
 
     return labour_rate_column
@@ -492,26 +492,32 @@ def create_project_summary_worksheet(workbook, work_months, project_name, positi
 
 def generate_spreadsheet(charge_rates, work_months, position_names, project_names, output_file):
     workbook  = Workbook(output_file)
+    currency_format = "[$$-1009]#,##0.00;-[$$-1009]#,##0.00"
     cell_formats = {
         "bold": workbook.add_format({'bold': True}),
+        "bold_currency": workbook.add_format({'bold': True, 'num_format': currency_format}),
         "bold_centered": workbook.add_format({'bold': True, 'align': 'center'}),
         "bold_gray_bg": workbook.add_format({'bold': True, 'bg_color': '#dddddd'}),
         "bold_gray_bg_centered": workbook.add_format({'bold': True, 'bg_color': '#dddddd', 'align': 'center'}),
         "gray_bg": workbook.add_format({'bg_color': '#dddddd'}),
+        "gray_bg_currency": workbook.add_format({'bg_color': '#dddddd', 'num_format': currency_format}),
         "bold_yellow_bg": workbook.add_format({'bold': True, 'bg_color': '#ffffd7'}),
         "bold_green_bg_borders": workbook.add_format({'bold': True, 'bg_color': '#dde8cb', 'border': 1}),
+        "bold_green_bg_borders_currency": workbook.add_format({'bold': True, 'bg_color': '#dde8cb', 'border': 1, 'num_format': currency_format}),
         "borders": workbook.add_format({'border': 1}),
+        "borders_currency": workbook.add_format({'border': 1, 'num_format': currency_format}),
         "bold_borders": workbook.add_format({'bold': True, 'border': 1}),
         "bold_dark_gray_bg_white_font": workbook.add_format({'bold': True, 'bg_color': '#666666', 'font_color': '#ffffff'}),
-        "bold_dark_gray_bg_white_font_currency": workbook.add_format({'bold': True, 'bg_color': '#666666', 'font_color': '#ffffff', 'num_format': '[$$-1009]#,##0;-[$$-1009]#,##0'}),
+        "bold_dark_gray_bg_white_font_currency": workbook.add_format({'bold': True, 'bg_color': '#666666', 'font_color': '#ffffff', 'num_format': currency_format}),
         "light_gray_stripe": workbook.add_format({'bg_color': '#cccccc'}),
         "dark_gray_stripe": workbook.add_format({'bg_color': '#999999'}),
-        "light_gray_stripe_currency": workbook.add_format({'bg_color': '#cccccc', 'num_format': '[$$-1009]#,##0;-[$$-1009]#,##0'}),
-        "dark_gray_stripe_currency": workbook.add_format({'bg_color': '#999999', 'num_format': '[$$-1009]#,##0;-[$$-1009]#,##0'}),
+        "light_gray_stripe_currency": workbook.add_format({'bg_color': '#cccccc', 'num_format': currency_format}),
+        "dark_gray_stripe_currency": workbook.add_format({'bg_color': '#999999', 'num_format': currency_format}),
         "bold_light_gray_stripe": workbook.add_format({'bg_color': '#cccccc', 'bold': True}),
         "bold_dark_gray_stripe": workbook.add_format({'bg_color': '#999999', 'bold': True}),
-        "bold_light_gray_stripe_currency": workbook.add_format({'bg_color': '#cccccc', 'bold': True, 'num_format': '[$$-1009]#,##0;-[$$-1009]#,##0'}),
-        "bold_dark_gray_stripe_currency": workbook.add_format({'bg_color': '#999999', 'bold': True, 'num_format': '[$$-1009]#,##0;-[$$-1009]#,##0'})
+        "bold_light_gray_stripe_currency": workbook.add_format({'bg_color': '#cccccc', 'bold': True, 'num_format': currency_format}),
+        "bold_dark_gray_stripe_currency": workbook.add_format({'bg_color': '#999999', 'bold': True, 'num_format': currency_format}),
+        "currency": workbook.add_format({'num_format': currency_format})
     }
 
     for work_month in work_months:
