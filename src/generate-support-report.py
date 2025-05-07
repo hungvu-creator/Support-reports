@@ -141,6 +141,19 @@ def read_input(input_spreadsheet, config):
     project_names = sorted(list(set(project_name_replaced(config, key[1]) for key in projects.keys())))
     return list(work_months.values()), sorted(list(position_names)), project_names
 
+def get_project_summary_worksheet_name(project_name):
+    ws_name = "Summary - {}".format(project_name)
+    return ws_name[:31]
+
+def init_worksheets(workbook, project_names, work_months):
+    workbook.add_worksheet("Summary")
+
+    for project_name in project_names:
+        workbook.add_worksheet(get_project_summary_worksheet_name(project_name))
+        
+    for work_month in work_months:
+        workbook.add_worksheet(work_month.month.strftime('%b %Y'))
+
 def add_project_to_worksheet(ws, current_row, project, position_names, cell_formats):
     ws.write(current_row, 0, "Item/Task", cell_formats["bold_gray_bg"])
     for i, position in enumerate(position_names):
@@ -205,8 +218,7 @@ def adjust_column_widths_for_worksheet(ws):
             width = MIN_COLUMN_WIDTH
         ws.set_column(col_num, col_num, width, cell_format)
 
-def create_worksheet_for_month(workbook, position_names, work_month, charge_rates, cell_formats):
-    ws = workbook.add_worksheet(work_month.month.strftime('%b %Y'))
+def create_worksheet_for_month(ws, position_names, work_month, charge_rates, cell_formats):
     ws.set_tab_color("yellow")
 
     ws.merge_range(0, 0, 0, len(position_names) + 1, "Detailed Labour", cell_formats["bold_centered"])
@@ -258,8 +270,7 @@ def create_worksheet_for_month(workbook, position_names, work_month, charge_rate
 
     adjust_column_widths_for_worksheet(ws)
 
-def create_summary_worksheet(workbook, work_months, project_names, num_positions, cell_formats):
-    ws = workbook.add_worksheet("Summary")
+def create_summary_worksheet(ws, work_months, project_names, num_positions, cell_formats):
     current_row = 1
 
     ws.merge_range(current_row, 1, current_row, len(work_months), "Total Labour Hours", cell_formats["bold_gray_bg_centered"])
@@ -377,10 +388,7 @@ def row_format(current_row, cell_formats, bold=False, currency=False):
 
     return cell_formats[format]
 
-def create_project_summary_worksheet(workbook, work_months, project_name, position_names, charge_rates, cell_formats):
-    worksheet_name = "Summary - {}".format(project_name)
-    worksheet_name = worksheet_name[:31]
-    ws = workbook.add_worksheet(worksheet_name)
+def create_project_summary_worksheet(ws, work_months, project_name, position_names, charge_rates, cell_formats):
     current_row = 0
 
     labour_rate_column = write_labour_rates_breakdown(ws, position_names, charge_rates, cell_formats)
@@ -520,13 +528,22 @@ def generate_spreadsheet(charge_rates, work_months, position_names, project_name
         "currency": workbook.add_format({'num_format': currency_format})
     }
 
-    for work_month in work_months:
-        create_worksheet_for_month(workbook, position_names, work_month, charge_rates, cell_formats)
+    init_worksheets(workbook, project_names, work_months)
 
-    create_summary_worksheet(workbook, work_months, project_names, len(position_names), cell_formats)
+    for work_month in work_months:
+        create_worksheet_for_month(workbook.get_worksheet_by_name(work_month.month.strftime('%b %Y')), position_names, work_month, charge_rates, cell_formats)
+
+    create_summary_worksheet(workbook.get_worksheet_by_name("Summary"), work_months, project_names, len(position_names), cell_formats)
 
     for project_name in project_names:
-        create_project_summary_worksheet(workbook, work_months, project_name, position_names, charge_rates, cell_formats)
+        create_project_summary_worksheet(
+            workbook.get_worksheet_by_name(get_project_summary_worksheet_name(project_name)),
+            work_months, 
+            project_name, 
+            position_names, 
+            charge_rates, 
+            cell_formats
+        )
 
     workbook.close()
 
