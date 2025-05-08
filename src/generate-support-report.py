@@ -137,7 +137,12 @@ def read_input(input_spreadsheet, config):
     
     position_names = list(config.charge_rates.keys())
     project_names = sorted(list(set(project_name_replaced(config, key[1]) for key in projects.keys())))
-    return list(work_months.values()), position_names, project_names
+    sorted_work_months = list(work_months[key] for key in sorted(work_months.keys()))
+    for work_month in sorted_work_months:
+        for project in work_month.projects.values():
+            project.work_items = sorted(project.work_items, key=lambda work_item: work_item.date)
+
+    return sorted_work_months, position_names, project_names
 
 def get_project_summary_worksheet_name(project_name):
     ws_name = "Summary - {}".format(project_name)
