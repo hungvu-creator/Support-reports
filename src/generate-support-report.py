@@ -136,7 +136,7 @@ def read_input(input_spreadsheet, config):
         project.work_items.append(work_item)
     
     position_names = list(config.charge_rates.keys())
-    project_names = sorted(list(set(project_name_replaced(config, key[1]) for key in projects.keys())))
+    project_names = list(config.project_map.values())
     sorted_work_months = list(work_months[key] for key in sorted(work_months.keys()))
     for work_month in sorted_work_months:
         for project in work_month.projects.values():
@@ -200,10 +200,15 @@ def add_project_to_worksheet(ws, current_row, project, config_defined_positions,
 
     return current_row, position_names
 
-def get_all_total_hours_cells_for_position(position, projects):
+def get_all_total_hours_cells_for_position(position, work_month, project_names):
     total_project_hour_cells = []
     current_row = 5
-    for project in projects:
+    for project_name in project_names:
+        try:
+            project = work_month.projects[project_name]
+        except KeyError:
+            continue
+        
         current_row += len(project.work_items)
 
         try:
@@ -236,14 +241,14 @@ def adjust_column_widths_for_worksheet(ws):
             width = MIN_COLUMN_WIDTH
         ws.set_column(col_num, col_num, width, cell_format)
 
-def add_summary_to_monthly_worksheet(ws, current_row, work_month, charge_rates, position_names, cell_formats):
+def add_summary_to_monthly_worksheet(ws, current_row, work_month, charge_rates, position_names, project_names, cell_formats):
     ws.write(current_row + 1, 0, "Total Hours")
     ws.write(current_row + 2, 0, "Labour rate ($/hr)")
     ws.write(current_row + 3, 0, "Total Labour $")
     ws.write(current_row + 5, 0, "Grand Total $", cell_formats["bold"])
 
     for i, position in enumerate(position_names):
-        total_project_hours_cells = get_all_total_hours_cells_for_position(position, work_month.projects.values())
+        total_project_hours_cells = get_all_total_hours_cells_for_position(position, work_month, project_names)
 
         summary_row = current_row
 
@@ -267,13 +272,17 @@ def add_summary_to_monthly_worksheet(ws, current_row, work_month, charge_rates, 
     grand_total_formula = "=SUM({}:{})".format(xl_rowcol_to_cell(summary_row - 2, 1), xl_rowcol_to_cell(summary_row - 2, len(position_names)))
     ws.write_formula(summary_row, 1, grand_total_formula, cell_formats["bold_currency"], '')
 
-def create_worksheet_for_month(ws, config_defined_positions, work_month, charge_rates, cell_formats):
+def create_worksheet_for_month(ws, config_defined_positions, work_month, charge_rates, project_names, cell_formats):
     ws.set_tab_color("yellow")
 
     current_row = 3
     project_to_total_subtask_row_map = {}
     unmapped_positions_used_in_month = set()
-    for project in work_month.projects.values():
+    for project_name in project_names:
+        try:
+            project = work_month.projects[project_name]
+        except KeyError:
+            continue
         current_row, position_names_for_project = add_project_to_worksheet(ws, current_row, project, config_defined_positions, cell_formats)
         project_to_total_subtask_row_map[project] = current_row
         for position in position_names_for_project:
@@ -287,7 +296,7 @@ def create_worksheet_for_month(ws, config_defined_positions, work_month, charge_
     ws.merge_range(current_row, 0, current_row, len(position_names_for_summary) + 1, "Summary", cell_formats["bold_centered"])
     current_row += 1
 
-    add_summary_to_monthly_worksheet(ws, current_row, work_month, charge_rates, position_names_for_summary, cell_formats)
+    add_summary_to_monthly_worksheet(ws, current_row, work_month, charge_rates, position_names_for_summary, project_names, cell_formats)
 
     for project, row in project_to_total_subtask_row_map.items():
         num_positions = len(get_sorted_positions(config_defined_positions, project.work_items))
@@ -607,7 +616,7 @@ def generate_spreadsheet(charge_rates, work_months, config_defined_positions, pr
     init_worksheets(workbook, project_names, work_months)
 
     for work_month in work_months:
-        create_worksheet_for_month(workbook.get_worksheet_by_name(work_month.month.strftime('%b %Y')), config_defined_positions, work_month, charge_rates, cell_formats)
+        create_worksheet_for_month(workbook.get_worksheet_by_name(work_month.month.strftime('%b %Y')), config_defined_positions, work_month, charge_rates, project_names, cell_formats)
 
     create_summary_worksheet(workbook.get_worksheet_by_name("Summary"), work_months, project_names, config_defined_positions, cell_formats)
 
