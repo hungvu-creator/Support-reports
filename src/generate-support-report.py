@@ -426,7 +426,12 @@ def create_summary_worksheet(ws, work_months, project_names, config_defined_posi
 
     ws.write(current_row, 0, "Remaining Balance", cell_formats["borders"])
     for i, work_month in enumerate(work_months):
-        remaining_balance_formula = "={}-{}".format(xl_rowcol_to_cell(current_row - 2, i + 1), xl_rowcol_to_cell(current_row - 6, i + 1))
+        remaining_balance_formula = "=SUM({}:{})-SUM({}:{})".format(
+            xl_rowcol_to_cell(current_row - 2, 1),
+            xl_rowcol_to_cell(current_row - 2, i + 1),
+            xl_rowcol_to_cell(current_row - 5, 1),
+            xl_rowcol_to_cell(current_row - 5, i + 1)
+        )
         ws.write_formula(current_row, i + 1, remaining_balance_formula, cell_formats["borders_currency"], '')
     ws.write_formula(current_row, len(work_months) + 1, "={}".format(xl_rowcol_to_cell(current_row, len(work_months))), cell_formats["borders_currency"], '')
 
