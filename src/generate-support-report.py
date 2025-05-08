@@ -17,11 +17,10 @@ MIN_COLUMN_WIDTH = 10
 
 class ConfigSettings:
     def __init__(self, config_data):
-        self.project_map = {k.lower():v for k,v in config_data["project-map"].items()}
-        self.project_map = {k.lower():v for k,v in config_data["project-map"].items()}
-        self.position_map = {k.lower():v for k,v in config_data["position-map"].items()}
-        self.charge_rates = {k.lower():v for k,v in config_data["charge-rates"].items()}
-        self.description_replacements = {k.lower():v for k,v in config_data["description-replacements"].items()}
+        self.project_map = config_data["project-map"]
+        self.position_map = config_data["position-map"]
+        self.charge_rates = config_data["charge-rates"]
+        self.description_replacements = config_data["description-replacements"]
 
     def __str__(self):
         return str(self.project_map) + str(self.position_map) + str(self.charge_rates) + str(self.description_replacements)
@@ -75,7 +74,7 @@ def month_from_date(date):
 
 def project_name_replaced(config, project_name):
     try:
-        project_name = config.project_map[project_name.lower()]
+        project_name = config.project_map[project_name]
     except KeyError:
         pass
     finally:
@@ -88,7 +87,7 @@ def project_with_replacements(config, data_row):
 
 def work_item_with_replacements(config, data_row):
     try:
-        position_name = config.position_map[data_row[4].lower()]
+        position_name = config.position_map[data_row[4]]
     except KeyError:
         position_name = data_row[4]
 
@@ -96,7 +95,7 @@ def work_item_with_replacements(config, data_row):
         return WorkItem(data_row[0], float(data_row[2]), "", position_name)
 
     try:
-        description = config.description_replacements[data_row[3].lower()]
+        description = config.description_replacements[data_row[3]]
     except KeyError:
         description = data_row[3]
 
