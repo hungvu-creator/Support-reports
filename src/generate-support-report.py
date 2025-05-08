@@ -426,12 +426,16 @@ def create_project_summary_worksheet(ws, work_months, project_name, config_defin
         except KeyError:
             continue
 
-        work_item_descriptions = set()
+        ordered_work_item_descriptions = []
+        all_work_item_descriptions = set()
         for work_item in project.work_items:
-            work_item_descriptions.add(work_item.description)
+            if work_item.description not in all_work_item_descriptions:
+                all_work_item_descriptions.add(work_item.description)
+                ordered_work_item_descriptions.append(work_item.description)
+                
         position_names_for_project = get_sorted_positions(config_defined_positions, project.work_items)
 
-        for i, work_item_description in enumerate(sorted(list(work_item_descriptions))):
+        for i, work_item_description in enumerate(ordered_work_item_descriptions):
             current_row_format = row_format(current_row, cell_formats)
             current_row_currency_format = row_format(current_row, cell_formats, currency=True)
             ws.write(current_row, 0, work_item_description, current_row_format)
@@ -470,14 +474,14 @@ def create_project_summary_worksheet(ws, work_months, project_name, config_defin
 
         for i in range(1, len(config_defined_positions) + 1):
             monthly_hours_total_formula = "=SUM({}:{})".format(
-                xl_rowcol_to_cell(current_row - len(work_item_descriptions), i),
+                xl_rowcol_to_cell(current_row - len(ordered_work_item_descriptions), i),
                 xl_rowcol_to_cell(current_row - 1, i)
             )
             ws.write_formula(current_row, i, monthly_hours_total_formula, current_row_format, '')
 
         for i in range(1, len(config_defined_positions) + 1):
             monthly_hours_total_formula = "=SUM({}:{})".format(
-                xl_rowcol_to_cell(current_row - len(work_item_descriptions), i + len(config_defined_positions)),
+                xl_rowcol_to_cell(current_row - len(ordered_work_item_descriptions), i + len(config_defined_positions)),
                 xl_rowcol_to_cell(current_row - 1, i + len(config_defined_positions))
             )
             ws.write_formula(current_row, i + len(config_defined_positions), monthly_hours_total_formula, current_row_currency_format, '')
