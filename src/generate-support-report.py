@@ -390,7 +390,7 @@ def create_summary_worksheet(ws, work_months, project_names, config_defined_posi
         ws.write_formula(current_row, i, total_charges_for_month_formula, cell_formats["bold_green_bg_borders_currency"], '')
     current_row += 1
 
-    ws.merge_range(current_row, 1, current_row, len(work_months), "Balance", cell_formats["bold_gray_bg_centered"])
+    ws.merge_range(current_row, 0, current_row, len(work_months) + 1, "Balance", cell_formats["bold_gray_bg_centered"])
     current_row += 1
 
     for i, work_month in enumerate(work_months):
