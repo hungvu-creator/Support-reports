@@ -404,13 +404,12 @@ def create_summary_worksheet(ws, work_months, project_names, config_defined_posi
             credit_for_month = float(config.monthly_credits[work_month.month.strftime('%m-%Y')])
         except (KeyError, ValueError):
             credit_for_month = 0
-
-        if i == 0:
-            ws.write(current_row, 1, credit_for_month, cell_formats["borders_currency"])
-        else:
-            credit_formula = "={}+{}".format(credit_for_month, xl_rowcol_to_cell(current_row + 2, i))
-            ws.write_formula(current_row, i + 1, credit_formula, cell_formats["borders_currency"], '')
-    ws.write_formula(current_row, len(work_months) + 1, "={}".format(xl_rowcol_to_cell(current_row, len(work_months))), cell_formats["borders_currency"], '')
+        ws.write(current_row, i + 1, credit_for_month, cell_formats["borders_currency"])
+    total_credits_formula = "=SUM({}:{})".format(
+        xl_rowcol_to_cell(current_row, 1),
+        xl_rowcol_to_cell(current_row, len(work_months))
+    )
+    ws.write_formula(current_row, len(work_months) + 1, total_credits_formula, cell_formats["borders_currency"], '')
     current_row += 1
 
     ws.write(current_row, 0, "% Spent", cell_formats["borders"])
