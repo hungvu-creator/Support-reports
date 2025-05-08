@@ -21,6 +21,7 @@ class ConfigSettings:
         self.position_map = config_data["position-map"]
         self.charge_rates = config_data["charge-rates"]
         self.description_replacements = config_data["description-replacements"]
+        self.monthly_credits = config_data["monthly-credits"]
 
     def __str__(self):
         return str(self.project_map) + str(self.position_map) + str(self.charge_rates) + str(self.description_replacements)
@@ -368,6 +369,52 @@ def create_summary_worksheet(ws, work_months, project_names, config_defined_posi
             xl_rowcol_to_cell(current_row - 1, i)
         )
         ws.write_formula(current_row, i, total_charges_for_month_formula, cell_formats["bold_green_bg_borders_currency"], '')
+    current_row += 2
+
+    ws.merge_range(current_row, 1, current_row, len(work_months), "Balance", cell_formats["bold_gray_bg_centered"])
+    current_row += 1
+
+    for i, work_month in enumerate(work_months):
+        ws.write(current_row, i + 1, work_month.month.strftime('%b-%y'), cell_formats["bold_borders"])
+    ws.write(current_row, len(work_months) + 1, "Total", cell_formats["bold_borders"])    
+    current_row += 1
+
+    ws.write(current_row, 0, "Credit", cell_formats["borders"])
+    for i, work_month in enumerate(work_months):
+        try:
+            credit_for_month = float(config.monthly_credits[work_month.month.strftime('%m-%Y')])
+        except (KeyError, ValueError):
+            credit_for_month = 0
+
+        if i == 0:
+            ws.write(current_row, 1, credit_for_month, cell_formats["borders_currency"])
+        else:
+            credit_formula = "={}+{}".format(credit_for_month, xl_rowcol_to_cell(current_row + 2, i))
+            ws.write_formula(current_row, i + 1, credit_formula, cell_formats["borders_currency"], '')
+    ws.write_formula(current_row, len(work_months) + 1, "={}".format(xl_rowcol_to_cell(current_row, len(work_months))), cell_formats["borders_currency"], '')
+    current_row += 1
+
+    ws.write(current_row, 0, "% Spent", cell_formats["borders"])
+    for i, work_month in enumerate(work_months):
+        if i == 0:
+            percent_spent_formula = "={}/{}".format(xl_rowcol_to_cell(current_row - 5, 1), xl_rowcol_to_cell(current_row - 1, 1))
+        else:
+            percent_spent_formula = "=SUM({}:{})/({}+SUM({}:{}))".format(
+                xl_rowcol_to_cell(current_row - 5, 1),
+                xl_rowcol_to_cell(current_row - 5, i + 1),
+                xl_rowcol_to_cell(current_row - 1, i + 1),
+                xl_rowcol_to_cell(current_row - 5, 1),
+                xl_rowcol_to_cell(current_row - 5, i)
+            )
+        ws.write_formula(current_row, i + 1, percent_spent_formula, cell_formats["borders_percent"], '')
+    ws.write_formula(current_row, len(work_months) + 1, "={}".format(xl_rowcol_to_cell(current_row, len(work_months))), cell_formats["borders_percent"], '')
+    current_row += 1
+
+    ws.write(current_row, 0, "Remaining Balance", cell_formats["borders"])
+    for i, work_month in enumerate(work_months):
+        remaining_balance_formula = "={}-{}".format(xl_rowcol_to_cell(current_row - 2, i + 1), xl_rowcol_to_cell(current_row - 6, i + 1))
+        ws.write_formula(current_row, i + 1, remaining_balance_formula, cell_formats["borders_currency"], '')
+    ws.write_formula(current_row, len(work_months) + 1, "={}".format(xl_rowcol_to_cell(current_row, len(work_months))), cell_formats["borders_currency"], '')
 
     adjust_column_widths_for_worksheet(ws)
 
@@ -536,6 +583,7 @@ def generate_spreadsheet(charge_rates, work_months, config_defined_positions, pr
         "bold_green_bg_borders_currency": workbook.add_format({'bold': True, 'bg_color': '#dde8cb', 'border': 1, 'num_format': currency_format}),
         "borders": workbook.add_format({'border': 1}),
         "borders_currency": workbook.add_format({'border': 1, 'num_format': currency_format}),
+        "borders_percent": workbook.add_format({'border': 1, 'num_format': "0.00%"}),
         "bold_borders": workbook.add_format({'bold': True, 'border': 1}),
         "bold_dark_gray_bg_white_font": workbook.add_format({'bold': True, 'bg_color': '#666666', 'font_color': '#ffffff'}),
         "bold_dark_gray_bg_white_font_currency": workbook.add_format({'bold': True, 'bg_color': '#666666', 'font_color': '#ffffff', 'num_format': currency_format}),

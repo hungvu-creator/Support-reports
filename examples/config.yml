@@ -24,5 +24,6 @@ description-replacements:
   "- GXRRMSUP-509: A satellite with a GX-NM": "GXRRMSUP-509"
   "GXRRMSUP-359 TESTING: Terminal Command H": "GXRRMSUP-359"
   "GXRRMSUP-512 Site Investigation and reco": "GXRRMSUP-512"
-  
-  
+monthly-credits:
+   "03-2025": "10000"
+   "04-2025": "10000"
