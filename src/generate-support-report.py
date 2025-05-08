@@ -257,7 +257,7 @@ def add_summary_to_monthly_worksheet(ws, current_row, work_month, charge_rates, 
             rate = float(charge_rates[position])
         except KeyError:
             rate = 0
-        ws.write_number(summary_row, i + 1, rate, cell_formats["borders_currency"])        
+        ws.write_number(summary_row, i + 1, rate, cell_formats["borders_currency_gray_bg"])        
         summary_row += 1
 
         total_labour_formula = "={}*{}".format(xl_rowcol_to_cell(summary_row - 2, i + 1), xl_rowcol_to_cell(summary_row - 1, i + 1))
@@ -588,6 +588,7 @@ def generate_spreadsheet(charge_rates, work_months, config_defined_positions, pr
         "bold_green_bg_borders_currency": workbook.add_format({'bold': True, 'bg_color': '#dde8cb', 'border': 1, 'num_format': currency_format}),
         "borders": workbook.add_format({'border': 1}),
         "borders_currency": workbook.add_format({'border': 1, 'num_format': currency_format}),
+        "borders_currency_gray_bg": workbook.add_format({'border': 1, 'num_format': currency_format, 'bg_color': '#dddddd'}),
         "borders_percent": workbook.add_format({'border': 1, 'num_format': "0.00%"}),
         "bold_borders": workbook.add_format({'bold': True, 'border': 1}),
         "bold_dark_gray_bg_white_font": workbook.add_format({'bold': True, 'bg_color': '#666666', 'font_color': '#ffffff'}),
