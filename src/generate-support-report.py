@@ -21,7 +21,12 @@ class ConfigSettings:
         self.position_map = config_data["position-map"]
         self.charge_rates = config_data["charge-rates"]
         self.description_replacements = config_data["description-replacements"]
-        self.monthly_credits = config_data["monthly-credits"]
+        
+        if "monthly-credits" not in config_data or not config_data["monthly-credits"]:
+            self.monthly_credits = {}
+        else:
+            self.monthly_credits = config_data["monthly-credits"]
+        
 
     def __str__(self):
         return str(self.project_map) + str(self.position_map) + str(self.charge_rates) + str(self.description_replacements)
