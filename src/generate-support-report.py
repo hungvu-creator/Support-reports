@@ -6,6 +6,7 @@
 import argparse
 import yaml
 import sys
+import re
 
 from collections import namedtuple
 from openpyxl import load_workbook
@@ -16,17 +17,20 @@ from xlsxwriter.utility import xl_rowcol_to_cell
 MIN_COLUMN_WIDTH = 10
 
 class ConfigSettings:
-    def __init__(self, config_data):
+    def __init__(self, config_data, regex_enabled):
         self.project_map = config_data["project-map"]
         self.position_map = config_data["position-map"]
         self.charge_rates = config_data["charge-rates"]
-        self.description_replacements = config_data["description-replacements"]
+
+        if regex_enabled:
+            self.description_replacements = {re.compile(key):value for key,value in config_data["description-replacements"].items()}
+        else:
+            self.description_replacements = config_data["description-replacements"]
         
         if "monthly-credits" not in config_data or not config_data["monthly-credits"]:
             self.monthly_credits = {}
         else:
             self.monthly_credits = config_data["monthly-credits"]
-        
 
     def __str__(self):
         return str(self.project_map) + str(self.position_map) + str(self.charge_rates) + str(self.description_replacements)
@@ -68,12 +72,18 @@ def parse_args():
         help="The output xlsx file."
     )
 
+    parser.add_argument(
+        "-e",
+        action="store_true",
+        help="Enable regex in the description-replacements config table. i.e.: description-replacement: 'AEROACSE-([0-9]+):AERO-${1}', input: 'AEROACSE-833', output: 'AERO-833'"
+    )
+
     return parser.parse_args()
 
-def read_config(config_file):
+def read_config(config_file, regex_enabled):
     with open(config_file, 'r') as file:
         config_data = yaml.safe_load(file)
-    return ConfigSettings(config_data)
+    return ConfigSettings(config_data, regex_enabled)
 
 def month_from_date(date):
     return datetime(date.year, date.month, 1)
@@ -91,7 +101,7 @@ def project_with_replacements(config, data_row):
     
     return Project(project_name)
 
-def work_item_with_replacements(config, data_row):
+def work_item_with_replacements(config, data_row, regex_enabled):
     try:
         position_name = config.position_map[data_row[4]]
     except KeyError:
@@ -100,14 +110,46 @@ def work_item_with_replacements(config, data_row):
     if not data_row[3]:
         return WorkItem(data_row[0], float(data_row[2]), "", position_name)
 
-    try:
-        description = config.description_replacements[data_row[3]]
-    except KeyError:
-        description = data_row[3]
+    description = description_with_replacements(config.description_replacements, data_row[3], regex_enabled)
 
     return WorkItem(data_row[0], float(data_row[2]), description, position_name)
 
-def read_input(input_spreadsheet, config):
+def substitute_groups(match, output_replacement):
+    groups = (match.group(0),) + match.groups()
+
+    def replace_token(m):
+        if m.group(1):
+            return m.group(1)
+        elif m.group(2):
+            index = int(m.group(2))
+            try:
+                return groups[index]
+            except IndexError:
+                return ''
+        else:
+            return m.group(0)
+
+    return re.sub(r'\$(\$\{\d+\})|\$\{(\d+)\}', replace_token, output_replacement)
+    
+def description_with_regex_replacements(description_replacements, description):
+    for key, item in description_replacements.items():
+        match = key.match(description)
+        if not match:
+            continue    
+        return substitute_groups(match, item)
+    
+    return description
+
+def description_with_replacements(description_replacements, description, regex_enabled):
+    if regex_enabled:
+        return description_with_regex_replacements(description_replacements, description)
+    
+    try:
+        return config.description_replacements[description]
+    except KeyError:
+        return description
+
+def read_input(input_spreadsheet, config, regex_enabled):
     wb = load_workbook(input_spreadsheet)
     ws = wb.active
     iter = ws.iter_rows(values_only=True)
@@ -137,7 +179,7 @@ def read_input(input_spreadsheet, config):
             projects[month_project_name_tuple] = project
             work_month.projects[project.name] = project
 
-        work_item = work_item_with_replacements(config, row)
+        work_item = work_item_with_replacements(config, row, regex_enabled)
         project.work_items.append(work_item)
     
     position_names = list(config.charge_rates.keys())
@@ -641,13 +683,13 @@ if __name__ == '__main__':
     args = parse_args()
 
     try:
-        config = read_config(args.config_file)
+        config = read_config(args.config_file, args.e)
     except:
         print("An error occurred while reading the yaml configuration file. It may be formatted incorrectly.", file=sys.stderr)
         raise
 
     try:
-        work_months, position_names, project_names = read_input(args.input_spreadsheet, config)
+        work_months, position_names, project_names = read_input(args.input_spreadsheet, config, args.e)
     except:
         print("An error occurred while reading the input spreadsheet file.", file=sys.stderr)
         raise
