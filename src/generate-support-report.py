@@ -17,12 +17,19 @@ from xlsxwriter.utility import xl_rowcol_to_cell
 MIN_COLUMN_WIDTH = 10
 
 class ConfigSettings:
-    def __init__(self, config_data, regex_enabled):
+    def __init__(self, config_data, regex_enabled_cli_flag):
         self.project_map = config_data["project-map"]
         self.position_map = config_data["position-map"]
         self.charge_rates = config_data["charge-rates"]
 
-        if regex_enabled:
+        if regex_enabled_cli_flag:
+            self.regex_enabled = True
+        elif "use-regex" in config_data:
+            self.regex_enabled = config_data["use-regex"]
+        else:
+            self.regex_enabled = False
+
+        if self.regex_enabled:
             self.description_replacements = {re.compile(key):value for key,value in config_data["description-replacements"].items()}
         else:
             self.description_replacements = config_data["description-replacements"]
@@ -101,7 +108,7 @@ def project_with_replacements(config, data_row):
     
     return Project(project_name)
 
-def work_item_with_replacements(config, data_row, regex_enabled):
+def work_item_with_replacements(config, data_row):
     try:
         position_name = config.position_map[data_row[4]]
     except KeyError:
@@ -110,7 +117,7 @@ def work_item_with_replacements(config, data_row, regex_enabled):
     if not data_row[3]:
         return WorkItem(data_row[0], float(data_row[2]), "", position_name)
 
-    description = description_with_replacements(config.description_replacements, data_row[3], regex_enabled)
+    description = description_with_replacements(config.description_replacements, data_row[3], config.regex_enabled)
 
     return WorkItem(data_row[0], float(data_row[2]), description, position_name)
 
@@ -149,7 +156,7 @@ def description_with_replacements(description_replacements, description, regex_e
     except KeyError:
         return description
 
-def read_input(input_spreadsheet, config, regex_enabled):
+def read_input(input_spreadsheet, config):
     wb = load_workbook(input_spreadsheet)
     ws = wb.active
     iter = ws.iter_rows(values_only=True)
@@ -179,7 +186,7 @@ def read_input(input_spreadsheet, config, regex_enabled):
             projects[month_project_name_tuple] = project
             work_month.projects[project.name] = project
 
-        work_item = work_item_with_replacements(config, row, regex_enabled)
+        work_item = work_item_with_replacements(config, row)
         project.work_items.append(work_item)
     
     position_names = list(config.charge_rates.keys())
@@ -689,7 +696,7 @@ if __name__ == '__main__':
         raise
 
     try:
-        work_months, position_names, project_names = read_input(args.input_spreadsheet, config, args.e)
+        work_months, position_names, project_names = read_input(args.input_spreadsheet, config)
     except:
         print("An error occurred while reading the input spreadsheet file.", file=sys.stderr)
         raise
