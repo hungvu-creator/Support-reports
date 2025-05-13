@@ -7,4 +7,4 @@
 source ./venv/bin/activate
 
 3. Run the report generator:
-./src/generate-support-report.py ./examples/example-input.xlsx ./examples/config.yml ./examples/example-support-report.xlsx
+./src/generate-support-report.py -e ./examples/example-input.xlsx ./examples/config.yml ./examples/example-support-report.xlsx

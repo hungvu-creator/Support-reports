@@ -15,15 +15,13 @@ charge-rates:
   "EngI": 50
   "EngJ": 40
   "EngSys": 60
-  "EngS": 70
+  "EngS": 72.3
 description-replacements:
-  "GXRRMSUP-492: SLM Client Too Slow to Fet": "GXRRMSUP-478"
-  "GXRRMSUP-497: Add “ID” (obj_id) to the l": "GXRRMSUP-497"
-  "GXRRMSUP-492: SLM Client Too Slow to Fet": "GXRRMSUP-492"
-  "GXRRMSUP-482 Terminal switcher queue han": "GXRRMSUP-482"
-  "- GXRRMSUP-509: A satellite with a GX-NM": "GXRRMSUP-509"
-  "GXRRMSUP-359 TESTING: Terminal Command H": "GXRRMSUP-359"
-  "GXRRMSUP-512 Site Investigation and reco": "GXRRMSUP-512"
+  ".*?GXRRMSUP-([0-9]+)": "GXRRMSUP-${1}"
+  "AERO[a-zA-Z]+-([0-9]+)" : "AERO-${1}"
+  "(.*?) for ([a-zA-Z]+-[0-9]+)" : "${2}: ${1} $${0} $${1} $${2} $$${3}"
+  "GES Ticket Tracking": "Aero Ticket Tracking"
+  "SLM Status meeting with Viasat and clean": "${0}"
 monthly-credits:
    "03-2025": "10000"
-   "04-2025": "10000"
+   "04-2025": "0"
