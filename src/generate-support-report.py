@@ -171,7 +171,7 @@ def read_input(input_spreadsheet, config):
             continue
 
         month = month_from_date(row[0])
-        month_project_name_tuple = (month, row[5])
+        month_project_name_tuple = (month, project_name_replaced(config, row[5]))
         
         try:
             work_month = work_months[month]
@@ -190,7 +190,11 @@ def read_input(input_spreadsheet, config):
         project.work_items.append(work_item)
     
     position_names = list(config.charge_rates.keys())
-    project_names = list(config.project_map.values())
+    project_names = []
+    for project_name in config.project_map.values():
+        if project_name in project_names:
+            continue
+        project_names.append(project_name)
     sorted_work_months = list(work_months[key] for key in sorted(work_months.keys()))
     for work_month in sorted_work_months:
         for project in work_month.projects.values():
