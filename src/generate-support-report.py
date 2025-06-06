@@ -330,6 +330,12 @@ def add_summary_to_monthly_worksheet(ws, current_row, work_month, charge_rates, 
     grand_total_formula = "=SUM({}:{})".format(xl_rowcol_to_cell(summary_row - 2, 1), xl_rowcol_to_cell(summary_row - 2, len(position_names)))
     ws.write_formula(summary_row, 1, grand_total_formula, cell_formats["bold_currency"], '')
 
+def merge_cells(worksheet, start_row, start_col, end_row, end_col, text, format):
+    if start_row == end_row and start_col == end_col:
+        worksheet.write(start_row, start_col, text, format)
+    else:
+        worksheet.merge_range(start_row, start_col, end_row, end_col, text, format)
+
 def create_worksheet_for_month(ws, config_defined_positions, work_month, charge_rates, project_names, cell_formats):
     ws.set_tab_color("yellow")
 
@@ -349,9 +355,9 @@ def create_worksheet_for_month(ws, config_defined_positions, work_month, charge_
         current_row += 2
     
     position_names_for_summary = config_defined_positions + sorted(list(unmapped_positions_used_in_month))
-    ws.merge_range(0, 0, 0, len(position_names_for_summary) + 1, "Detailed Labour", cell_formats["bold_centered"])
-    ws.merge_range(2, 0, 2, len(position_names_for_summary) + 1, "Category & Hours", cell_formats["bold_gray_bg_centered"])
-    ws.merge_range(current_row, 0, current_row, len(position_names_for_summary) + 1, "Summary", cell_formats["bold_centered"])
+    merge_cells(ws, 0, 0, 0, len(position_names_for_summary) + 1, "Detailed Labour", cell_formats["bold_centered"])
+    merge_cells(ws, 2, 0, 2, len(position_names_for_summary) + 1, "Category & Hours", cell_formats["bold_gray_bg_centered"])
+    merge_cells(ws, current_row, 0, current_row, len(position_names_for_summary) + 1, "Summary", cell_formats["bold_centered"])
     current_row += 1
 
     add_summary_to_monthly_worksheet(ws, current_row, work_month, charge_rates, position_names_for_summary, project_names, cell_formats)
@@ -365,7 +371,7 @@ def create_worksheet_for_month(ws, config_defined_positions, work_month, charge_
 def create_summary_worksheet(ws, work_months, project_names, config_defined_positions, cell_formats):
     current_row = 1
 
-    ws.merge_range(current_row, 1, current_row, len(work_months), "Total Labour Hours", cell_formats["bold_gray_bg_centered"])
+    merge_cells(ws, current_row, 1, current_row, len(work_months), "Total Labour Hours", cell_formats["bold_gray_bg_centered"])
     current_row += 1
 
     ws.write(current_row, 0, "Service", cell_formats["bold_borders"])
@@ -405,7 +411,7 @@ def create_summary_worksheet(ws, work_months, project_names, config_defined_posi
 
     current_row += 3
 
-    ws.merge_range(current_row, 1, current_row, len(work_months), "Total Charges", cell_formats["bold_gray_bg_centered"])
+    merge_cells(ws, current_row, 1, current_row, len(work_months), "Total Charges", cell_formats["bold_gray_bg_centered"])
     current_row += 1
 
     ws.write(current_row, 0, "Service", cell_formats["bold_borders"])
@@ -443,7 +449,7 @@ def create_summary_worksheet(ws, work_months, project_names, config_defined_posi
         ws.write_formula(current_row, i, total_charges_for_month_formula, cell_formats["bold_green_bg_borders_currency"], '')
     current_row += 1
 
-    ws.merge_range(current_row, 0, current_row, len(work_months) + 1, "Balance", cell_formats["bold_gray_bg_centered"])
+    merge_cells(ws, current_row, 0, current_row, len(work_months) + 1, "Balance", cell_formats["bold_gray_bg_centered"])
     current_row += 1
 
     for i, work_month in enumerate(work_months):
