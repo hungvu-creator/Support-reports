@@ -1,0 +1,13 @@
+#!/bin/bash
+
+DIR="$(cd "$(dirname "$(readlink -f "${0}")")" && pwd -P )"
+GRS_HOME="$(cd "${DIR}/.." && pwd -P)"
+
+VENV_ACTIVATE="${GRS_HOME}/venv/bin/activate"
+ENTRY_POINT="${GRS_HOME}/src/generate-support-report.py"
+
+set -e
+
+source "${VENV_ACTIVATE}"
+
+exec "${ENTRY_POINT}" "${@}"
