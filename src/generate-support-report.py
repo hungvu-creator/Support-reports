@@ -7,6 +7,7 @@ import argparse
 import yaml
 import sys
 import re
+import datetime
 
 from collections import namedtuple
 from openpyxl import load_workbook
@@ -15,6 +16,40 @@ from xlsxwriter import Workbook
 from xlsxwriter.utility import xl_rowcol_to_cell
 
 MIN_COLUMN_WIDTH = 10
+
+class DetailedReplacement(object):
+
+    def __init__(self, config_dict):
+
+        date_str = config_dict.get("date", None)
+
+        if date_str is None:
+            self.date = None
+        else:
+            dt = datetime.strptime(date_str, "%m/%d/%Y")
+            dt.replace(second=0, minute=0, hour=0)
+            self.date = dt
+
+        self.position = config_dict.get("position", None)
+        self.quantity = config_dict.get("quantity", None)
+        self.description = config_dict.get("description", None)
+        self.replacement = config_dict["replacement-description"]
+
+        if all(t is None for t in (self.date, self.position, self.quantity, self.description)):
+            raise ValueError("Need at least one match criteria for detailed replacement")
+
+    def test(self, date, position, quantity, description):
+
+        if self.date is not None and self.date != date:
+            return False
+        if self.position is not None and self.position != position:
+            return False
+        if self.quantity is not None and self.quantity != quantity:
+            return False
+        if self.description is not None and self.description != description:
+            return False
+
+        return True
 
 class ConfigSettings:
     def __init__(self, config_data, regex_enabled_cli_flag):
@@ -33,7 +68,11 @@ class ConfigSettings:
             self.description_replacements = {re.compile(key):value for key,value in config_data["description-replacements"].items()}
         else:
             self.description_replacements = config_data["description-replacements"]
-        
+
+        self.detailed_replacements = [
+            DetailedReplacement(dr) for dr in config_data.get("detailed-replacements", [])
+        ]
+
         if "monthly-credits" not in config_data or not config_data["monthly-credits"]:
             self.monthly_credits = {}
         else:
@@ -41,14 +80,14 @@ class ConfigSettings:
 
     def __str__(self):
         return str(self.project_map) + str(self.position_map) + str(self.charge_rates) + str(self.description_replacements)
-    
+
 class Project:
     def __init__(self, name):
         self.name = name
         self.work_items = []
         self.total_hours_row = None
         self.total_charges_row = None
-    
+
 WorkItem = namedtuple("WorkItem", ["date", "hours", "description", "position"])
 WorkMonth = namedtuple("WorkMonth", ["month", "projects"])
 
@@ -105,7 +144,7 @@ def project_name_replaced(config, project_name):
 
 def project_with_replacements(config, data_row):
     project_name = project_name_replaced(config, data_row[5])
-    
+
     return Project(project_name)
 
 def work_item_with_replacements(config, data_row):
@@ -114,10 +153,15 @@ def work_item_with_replacements(config, data_row):
     except KeyError:
         position_name = data_row[4]
 
-    if not data_row[3]:
-        return WorkItem(data_row[0], float(data_row[2]), "", position_name)
-
-    description = description_with_replacements(config.description_replacements, data_row[3], config.regex_enabled)
+    description = description_with_replacements(
+        config.description_replacements,
+        config.detailed_replacements,
+        data_row[3],
+        data_row[0],
+        position_name,
+        float(data_row[2]),
+        config.regex_enabled
+    )
 
     return WorkItem(data_row[0], float(data_row[2]), description, position_name)
 
@@ -137,24 +181,33 @@ def substitute_groups(match, output_replacement):
             return m.group(0)
 
     return re.sub(r'\$(\$\{\d+\})|\$\{(\d+)\}', replace_token, output_replacement)
-    
+
 def description_with_regex_replacements(description_replacements, description):
     for key, item in description_replacements.items():
         match = key.match(description)
         if not match:
-            continue    
+            continue
         return substitute_groups(match, item)
-    
+
     return description
 
-def description_with_replacements(description_replacements, description, regex_enabled):
+def description_with_replacements(
+    description_replacements, detailed_replacements, description, date, position, quantity, regex_enabled
+):
     if regex_enabled:
-        return description_with_regex_replacements(description_replacements, description)
-    
+        repl = description_with_regex_replacements(description_replacements, description)
+
     try:
-        return config.description_replacements[description]
+        repl = config.description_replacements[description]
     except KeyError:
-        return description
+        repl = description
+
+    detailed_replacer = next((d for d in detailed_replacements if d.test(date, position, quantity, repl)), None)
+
+    if detailed_replacer is not None:
+        repl = detailed_replacer.replacement
+
+    return repl
 
 def read_input(input_spreadsheet, config):
     wb = load_workbook(input_spreadsheet)
@@ -172,7 +225,7 @@ def read_input(input_spreadsheet, config):
 
         month = month_from_date(row[0])
         month_project_name_tuple = (month, project_name_replaced(config, row[5]))
-        
+
         try:
             work_month = work_months[month]
         except KeyError:
@@ -188,7 +241,7 @@ def read_input(input_spreadsheet, config):
 
         work_item = work_item_with_replacements(config, row)
         project.work_items.append(work_item)
-    
+
     position_names = list(config.charge_rates.keys())
     project_names = []
     for project_name in config.project_map.values():
@@ -211,7 +264,7 @@ def init_worksheets(workbook, project_names, work_months):
 
     for project_name in project_names:
         workbook.add_worksheet(get_project_summary_worksheet_name(project_name))
-        
+
     for work_month in work_months:
         workbook.add_worksheet(work_month.month.strftime('%b %Y'))
 
@@ -266,7 +319,7 @@ def get_all_total_hours_cells_for_position(position, work_month, project_names):
             project = work_month.projects[project_name]
         except KeyError:
             continue
-        
+
         current_row += len(project.work_items)
 
         try:
@@ -320,7 +373,7 @@ def add_summary_to_monthly_worksheet(ws, current_row, work_month, charge_rates, 
             rate = float(charge_rates[position])
         except KeyError:
             rate = 0
-        ws.write_number(summary_row, i + 1, rate, cell_formats["borders_currency_gray_bg"])        
+        ws.write_number(summary_row, i + 1, rate, cell_formats["borders_currency_gray_bg"])
         summary_row += 1
 
         total_labour_formula = "={}*{}".format(xl_rowcol_to_cell(summary_row - 2, i + 1), xl_rowcol_to_cell(summary_row - 1, i + 1))
@@ -353,7 +406,7 @@ def create_worksheet_for_month(ws, config_defined_positions, work_month, charge_
             if position not in config_defined_positions:
                 unmapped_positions_used_in_month.add(position)
         current_row += 2
-    
+
     position_names_for_summary = config_defined_positions + sorted(list(unmapped_positions_used_in_month))
     merge_cells(ws, 0, 0, 0, len(position_names_for_summary) + 1, "Detailed Labour", cell_formats["bold_centered"])
     merge_cells(ws, 2, 0, 2, len(position_names_for_summary) + 1, "Category & Hours", cell_formats["bold_gray_bg_centered"])
@@ -377,7 +430,7 @@ def create_summary_worksheet(ws, work_months, project_names, config_defined_posi
     ws.write(current_row, 0, "Service", cell_formats["bold_borders"])
     for i, work_month in enumerate(work_months):
         ws.write(current_row, i + 1, work_month.month.strftime('%b-%y'), cell_formats["bold_borders"])
-    ws.write(current_row, len(work_months) + 1, "Total", cell_formats["bold_borders"])    
+    ws.write(current_row, len(work_months) + 1, "Total", cell_formats["bold_borders"])
     current_row += 1
 
     for project_name in project_names:
@@ -417,7 +470,7 @@ def create_summary_worksheet(ws, work_months, project_names, config_defined_posi
     ws.write(current_row, 0, "Service", cell_formats["bold_borders"])
     for i, work_month in enumerate(work_months):
         ws.write(current_row, i + 1, work_month.month.strftime('%b-%y'), cell_formats["bold_borders"])
-    ws.write(current_row, len(work_months) + 1, "Total", cell_formats["bold_borders"])    
+    ws.write(current_row, len(work_months) + 1, "Total", cell_formats["bold_borders"])
     current_row += 1
 
     for project_name in project_names:
@@ -454,7 +507,7 @@ def create_summary_worksheet(ws, work_months, project_names, config_defined_posi
 
     for i, work_month in enumerate(work_months):
         ws.write(current_row, i + 1, work_month.month.strftime('%b-%y'), cell_formats["bold_borders"])
-    ws.write(current_row, len(work_months) + 1, "Total", cell_formats["bold_borders"])    
+    ws.write(current_row, len(work_months) + 1, "Total", cell_formats["bold_borders"])
     current_row += 1
 
     ws.write(current_row, 0, "Credit", cell_formats["borders"])
@@ -557,7 +610,7 @@ def create_project_summary_worksheet(ws, work_months, project_name, config_defin
             if work_item.description not in all_work_item_descriptions:
                 all_work_item_descriptions.add(work_item.description)
                 ordered_work_item_descriptions.append(work_item.description)
-                
+
         position_names_for_project = get_sorted_positions(config_defined_positions, project.work_items)
 
         for i, work_item_description in enumerate(ordered_work_item_descriptions):
@@ -566,7 +619,7 @@ def create_project_summary_worksheet(ws, work_months, project_name, config_defin
             ws.write(current_row, 0, work_item_description, current_row_format)
 
             for i in range(1, len(config_defined_positions) + 1):
-                labour_hours_for_position_and_work_description_formula = "=SUMIF('{monthly_worksheet}'!{0}:{1}, {2}, '{monthly_worksheet}'!{3}:{4})".format(
+                labour_hours_for_position_and_work_description_formula = "=SUMIF('{monthly_worksheet}'!{0}:{1}, \"=\"&{2}, '{monthly_worksheet}'!{3}:{4})".format(
                     xl_rowcol_to_cell(project.total_charges_row - len(project.work_items) - 1, len(position_names_for_project) + 1),
                     xl_rowcol_to_cell(project.total_charges_row - 2, len(position_names_for_project) + 1),
                     xl_rowcol_to_cell(current_row, 0),
@@ -593,7 +646,7 @@ def create_project_summary_worksheet(ws, work_months, project_name, config_defin
 
         current_row_format = row_format(current_row, cell_formats, bold=True)
         current_row_currency_format = row_format(current_row, cell_formats, bold=True, currency=True)
-            
+
         total_for_month_rows.append(current_row)
         ws.write(current_row, 0, "{} Total".format(monthly_worksheet_name), current_row_format)
 
@@ -687,10 +740,10 @@ def generate_spreadsheet(charge_rates, work_months, config_defined_positions, pr
     for project_name in project_names:
         create_project_summary_worksheet(
             workbook.get_worksheet_by_name(get_project_summary_worksheet_name(project_name)),
-            work_months, 
-            project_name, 
-            config_defined_positions, 
-            charge_rates, 
+            work_months,
+            project_name,
+            config_defined_positions,
+            charge_rates,
             cell_formats
         )
 
