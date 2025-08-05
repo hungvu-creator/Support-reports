@@ -126,6 +126,16 @@ def parse_args():
 
     return parser.parse_args()
 
+def iter_skip(itr, count=1):
+
+    for i in range(count):
+        try:
+            next(itr)
+        except StopIteration:
+            return (_ for _ in [])
+
+    return itr
+
 def read_config(config_file, regex_enabled):
     with open(config_file, 'r') as file:
         config_data = yaml.safe_load(file)
@@ -213,11 +223,10 @@ def read_input(input_spreadsheet, config):
     wb = load_workbook(input_spreadsheet)
     ws = wb.active
     iter = ws.iter_rows(values_only=True)
-    next(iter)
 
     projects = {}
     work_months = {}
-    for row in iter:
+    for row in iter_skip(iter):
         if not row[4]:
             continue
         if not row[5].casefold() in (project_name.casefold() for project_name in config.project_map.keys()):
