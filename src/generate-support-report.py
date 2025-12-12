@@ -327,7 +327,7 @@ def add_project_to_worksheet(ws, current_row, project, config_defined_positions,
     project.total_hours_row = current_row
     ws.write(current_row, 0, "Total hours:", cell_formats["bold"])
     for i in range(1, len(position_names) + 1):
-        total_hours_formula = "=SUM({}:{})".format(xl_rowcol_to_cell(current_row - len(project.work_items), i), xl_rowcol_to_cell(current_row - 1, i))
+        total_hours_formula = safe_excel_sum_formula("=SUM({}:{})".format(xl_rowcol_to_cell(current_row - len(project.work_items), i), xl_rowcol_to_cell(current_row - 1, i)))
         ws.write_formula(current_row, i, total_hours_formula, cell_formats["borders"], '')
     current_row += 1
 
@@ -391,7 +391,7 @@ def add_summary_to_monthly_worksheet(ws, current_row, work_month, charge_rates, 
         ws.write(summary_row, i + 1, position, cell_formats["bold_gray_bg"])
         summary_row += 1
 
-        ws.write_formula(summary_row, i + 1, "=SUM({})".format(",".join(total_project_hours_cells)), cell_formats["borders"], '')
+        ws.write_formula(summary_row, i + 1, safe_excel_sum_formula("=SUM({})".format(",".join(total_project_hours_cells))), cell_formats["borders"], '')
         summary_row += 1
 
         try:
@@ -405,7 +405,7 @@ def add_summary_to_monthly_worksheet(ws, current_row, work_month, charge_rates, 
         ws.write_formula(summary_row, i + 1, total_labour_formula, cell_formats["borders_currency"], '')
 
     summary_row = current_row + 5
-    grand_total_formula = "=SUM({}:{})".format(xl_rowcol_to_cell(summary_row - 2, 1), xl_rowcol_to_cell(summary_row - 2, len(position_names)))
+    grand_total_formula = safe_excel_sum_formula("=SUM({}:{})".format(xl_rowcol_to_cell(summary_row - 2, 1), xl_rowcol_to_cell(summary_row - 2, len(position_names))))
     ws.write_formula(summary_row, 1, grand_total_formula, cell_formats["bold_currency"], '')
 
 def merge_cells(worksheet, start_row, start_col, end_row, end_col, text, format):
@@ -466,25 +466,25 @@ def create_summary_worksheet(ws, work_months, project_names, config_defined_posi
             except KeyError:
                 ws.write(current_row, i + 1, 0, cell_formats["borders"])
                 continue
-            total_labour_time_for_project_for_month_formula = "=SUM('{}'!{}:{})".format(
+            total_labour_time_for_project_for_month_formula = safe_excel_sum_formula("=SUM('{}'!{}:{})".format(
                 work_month.month.strftime('%b %Y'),
                 xl_rowcol_to_cell(project.total_hours_row, 1),
                 xl_rowcol_to_cell(project.total_hours_row, len(get_sorted_positions(config_defined_positions, project.work_items)))
-            )
+            ))
             ws.write_formula(current_row, i + 1, total_labour_time_for_project_for_month_formula, cell_formats["borders"], '')
-        total_labour_time_for_project_formula = "=SUM({}:{})".format(
+        total_labour_time_for_project_formula = safe_excel_sum_formula("=SUM({}:{})".format(
             xl_rowcol_to_cell(current_row, 1),
             xl_rowcol_to_cell(current_row, len(work_months))
-        )
+        ))
         ws.write_formula(current_row, len(work_months) + 1, total_labour_time_for_project_formula, cell_formats["borders"], '')
         current_row += 1
 
     ws.write(current_row, 0, "Total:", cell_formats["bold_green_bg_borders"])
     for i in range(1, len(work_months) + 2):
-        total_labour_time_for_month_formula = "=SUM({}:{})".format(
+        total_labour_time_for_month_formula = safe_excel_sum_formula("=SUM({}:{})".format(
             xl_rowcol_to_cell(current_row - len(project_names), i),
             xl_rowcol_to_cell(current_row - 1, i)
-        )
+        ))
         ws.write_formula(current_row, i, total_labour_time_for_month_formula, cell_formats["bold_green_bg_borders"], '')
 
     current_row += 3
@@ -511,19 +511,19 @@ def create_summary_worksheet(ws, work_months, project_names, config_defined_posi
                 xl_rowcol_to_cell(project.total_charges_row, 1)
             )
             ws.write_formula(current_row, i + 1, total_charges_for_project_for_month_formula, cell_formats["borders_currency"], '')
-        total_charges_for_project_formula = "=SUM({}:{})".format(
+        total_charges_for_project_formula = safe_excel_sum_formula("=SUM({}:{})".format(
             xl_rowcol_to_cell(current_row, 1),
             xl_rowcol_to_cell(current_row, len(work_months))
-        )
+        ))
         ws.write_formula(current_row, len(work_months) + 1, total_charges_for_project_formula, cell_formats["borders_currency"], '')
         current_row += 1
 
     ws.write(current_row, 0, "Total:", cell_formats["bold_green_bg_borders"])
     for i in range(1, len(work_months) + 2):
-        total_charges_for_month_formula = "=SUM({}:{})".format(
+        total_charges_for_month_formula = safe_excel_sum_formula("=SUM({}:{})".format(
             xl_rowcol_to_cell(current_row - len(project_names), i),
             xl_rowcol_to_cell(current_row - 1, i)
-        )
+        ))
         ws.write_formula(current_row, i, total_charges_for_month_formula, cell_formats["bold_green_bg_borders_currency"], '')
     current_row += 1
 
@@ -542,33 +542,33 @@ def create_summary_worksheet(ws, work_months, project_names, config_defined_posi
         except (KeyError, ValueError):
             credit_for_month = 0
         ws.write(current_row, i + 1, credit_for_month, cell_formats["borders_currency"])
-    total_credits_formula = "=SUM({}:{})".format(
+    total_credits_formula = safe_excel_sum_formula("=SUM({}:{})".format(
         xl_rowcol_to_cell(current_row, 1),
         xl_rowcol_to_cell(current_row, len(work_months))
-    )
+    ))
     ws.write_formula(current_row, len(work_months) + 1, total_credits_formula, cell_formats["borders_currency"], '')
     current_row += 1
 
     ws.write(current_row, 0, "% Spent", cell_formats["borders"])
     for i, work_month in enumerate(work_months):
-        percent_spent_formula = "=SUM({}:{})/(SUM({}:{}))".format(
+        percent_spent_formula = safe_excel_sum_formula("=SUM({}:{})/(SUM({}:{}))".format(
             xl_rowcol_to_cell(current_row - 4, 1),
             xl_rowcol_to_cell(current_row - 4, i + 1),
             xl_rowcol_to_cell(current_row - 1, 1),
             xl_rowcol_to_cell(current_row - 1, i + 1)
-        )
+        ))
         ws.write_formula(current_row, i + 1, percent_spent_formula, cell_formats["borders_percent"], '')
     ws.write_formula(current_row, len(work_months) + 1, "={}".format(xl_rowcol_to_cell(current_row, len(work_months))), cell_formats["borders_percent"], '')
     current_row += 1
 
     ws.write(current_row, 0, "Remaining Balance", cell_formats["borders"])
     for i, work_month in enumerate(work_months):
-        remaining_balance_formula = "=SUM({}:{})-SUM({}:{})".format(
+        remaining_balance_formula = safe_excel_sum_formula("=SUM({}:{})-SUM({}:{})".format(
             xl_rowcol_to_cell(current_row - 2, 1),
             xl_rowcol_to_cell(current_row - 2, i + 1),
             xl_rowcol_to_cell(current_row - 5, 1),
             xl_rowcol_to_cell(current_row - 5, i + 1)
-        )
+        ))
         ws.write_formula(current_row, i + 1, remaining_balance_formula, cell_formats["borders_currency"], '')
     ws.write_formula(current_row, len(work_months) + 1, "={}".format(xl_rowcol_to_cell(current_row, len(work_months))), cell_formats["borders_currency"], '')
 
@@ -607,6 +607,12 @@ def row_format(current_row, cell_formats, bold=False, currency=False):
 
     return cell_formats[format]
 
+def safe_excel_sum_formula(formula):
+    formula = formula.upper()
+    formula = formula.replace("SUMIF()", "SUMIF(0)")
+    formula = formula.replace("SUM()", "SUM(0)")
+    return formula
+
 def create_project_summary_worksheet(ws, work_months, project_name, config_defined_positions, charge_rates, cell_formats):
     current_row = 0
 
@@ -644,14 +650,14 @@ def create_project_summary_worksheet(ws, work_months, project_name, config_defin
             ws.write(current_row, 0, work_item_description, current_row_format)
 
             for i in range(1, len(config_defined_positions) + 1):
-                labour_hours_for_position_and_work_description_formula = "=SUMIF('{monthly_worksheet}'!{0}:{1}, \"=\"&{2}, '{monthly_worksheet}'!{3}:{4})".format(
+                labour_hours_for_position_and_work_description_formula = safe_excel_sum_formula("=SUMIF('{monthly_worksheet}'!{0}:{1}, \"=\"&{2}, '{monthly_worksheet}'!{3}:{4})".format(
                     xl_rowcol_to_cell(project.total_charges_row - len(project.work_items) - 1, len(position_names_for_project) + 1),
                     xl_rowcol_to_cell(project.total_charges_row - 2, len(position_names_for_project) + 1),
                     xl_rowcol_to_cell(current_row, 0),
                     xl_rowcol_to_cell(project.total_charges_row - len(project.work_items) - 1, i),
                     xl_rowcol_to_cell(project.total_charges_row - 2, i),
                     monthly_worksheet=monthly_worksheet_name
-                )
+                ))
                 ws.write_formula(current_row, i, labour_hours_for_position_and_work_description_formula, current_row_format, '')
 
             for i in range(1, len(config_defined_positions) + 1):
@@ -661,10 +667,10 @@ def create_project_summary_worksheet(ws, work_months, project_name, config_defin
                 )
                 ws.write_formula(current_row, i + len(config_defined_positions), labour_hours_for_position_and_work_description_formula, current_row_currency_format, '')
 
-            total_dollars_spent_formula = "=SUM({}:{})".format(
+            total_dollars_spent_formula = safe_excel_sum_formula("=SUM({}:{})".format(
                 xl_rowcol_to_cell(current_row, total_dollars_spent_column - len(config_defined_positions)),
                 xl_rowcol_to_cell(current_row, total_dollars_spent_column - 1)
-            )
+            ))
             ws.write_formula(current_row, labour_rate_column - 3, total_dollars_spent_formula, current_row_currency_format, '')
 
             current_row += 1
@@ -676,23 +682,23 @@ def create_project_summary_worksheet(ws, work_months, project_name, config_defin
         ws.write(current_row, 0, "{} Total".format(monthly_worksheet_name), current_row_format)
 
         for i in range(1, len(config_defined_positions) + 1):
-            monthly_hours_total_formula = "=SUM({}:{})".format(
+            monthly_hours_total_formula = safe_excel_sum_formula("=SUM({}:{})".format(
                 xl_rowcol_to_cell(current_row - len(ordered_work_item_descriptions), i),
                 xl_rowcol_to_cell(current_row - 1, i)
-            )
+            ))
             ws.write_formula(current_row, i, monthly_hours_total_formula, current_row_format, '')
 
         for i in range(1, len(config_defined_positions) + 1):
-            monthly_hours_total_formula = "=SUM({}:{})".format(
+            monthly_hours_total_formula = safe_excel_sum_formula("=SUM({}:{})".format(
                 xl_rowcol_to_cell(current_row - len(ordered_work_item_descriptions), i + len(config_defined_positions)),
                 xl_rowcol_to_cell(current_row - 1, i + len(config_defined_positions))
-            )
+            ))
             ws.write_formula(current_row, i + len(config_defined_positions), monthly_hours_total_formula, current_row_currency_format, '')
 
-        total_dollars_spent_formula = "=SUM({}:{})".format(
+        total_dollars_spent_formula = safe_excel_sum_formula("=SUM({}:{})".format(
             xl_rowcol_to_cell(current_row, total_dollars_spent_column - len(config_defined_positions)),
             xl_rowcol_to_cell(current_row, total_dollars_spent_column - 1)
-        )
+        ))
         ws.write_formula(current_row, labour_rate_column - 3, total_dollars_spent_formula, current_row_currency_format, '')
 
         current_row += 1
@@ -705,20 +711,20 @@ def create_project_summary_worksheet(ws, work_months, project_name, config_defin
         cells_to_sum = []
         for row in total_for_month_rows:
             cells_to_sum.append(xl_rowcol_to_cell(row, i))
-        grand_total_formula = "=SUM({})".format(",".join(cells_to_sum))
+        grand_total_formula = safe_excel_sum_formula("=SUM({})".format(",".join(cells_to_sum)))
         ws.write_formula(current_row, i, grand_total_formula, current_row_format, '')
 
     for i in range(1, len(config_defined_positions) + 1):
         cells_to_sum = []
         for row in total_for_month_rows:
             cells_to_sum.append(xl_rowcol_to_cell(row, i + len(config_defined_positions)))
-        grand_total_formula = "=SUM({})".format(",".join(cells_to_sum))
+        grand_total_formula = safe_excel_sum_formula("=SUM({})".format(",".join(cells_to_sum)))
         ws.write_formula(current_row, i + len(config_defined_positions), grand_total_formula, current_row_currency_format, '')
 
     cells_to_sum = []
     for row in total_for_month_rows:
         cells_to_sum.append(xl_rowcol_to_cell(row, i + len(config_defined_positions) + 1))
-    grand_total_formula = "=SUM({})".format(",".join(cells_to_sum))
+    grand_total_formula = safe_excel_sum_formula("=SUM({})".format(",".join(cells_to_sum)))
     ws.write_formula(current_row, total_dollars_spent_column, grand_total_formula, current_row_currency_format, '')
 
     adjust_column_widths_for_worksheet(ws)
