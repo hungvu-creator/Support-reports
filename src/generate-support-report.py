@@ -204,6 +204,9 @@ def description_with_regex_replacements(description_replacements, description):
 def description_with_replacements(
     description_replacements, detailed_replacements, description, date, position, quantity, regex_enabled
 ):
+    if description is None:
+        description = ""
+
     if regex_enabled:
         repl = description_with_regex_replacements(description_replacements, description)
 
@@ -226,10 +229,23 @@ def read_input(input_spreadsheet, config):
 
     projects = {}
     work_months = {}
+    row_num = 1
     for row in iter_skip(iter):
+        row_num += 1
+        if not row[0]:
+            print("WARNING: skipped row {} because there was no Work Date".format(str(row_num)))
+            continue
+        if not row[2]:
+            print("WARNING: skipped row {} because there was no Quantity".format(str(row_num)))
+            continue
         if not row[4]:
+            print("WARNING: skipped row {} because there was no Position".format(str(row_num)))
+            continue
+        if not row[5]:
+            print("WARNING: skipped row {} because there was no Project".format(str(row_num)))
             continue
         if not row[5].casefold() in (project_name.casefold() for project_name in config.project_map.keys()):
+            print("WARNING: skipped row {} because the project is not included in the config file".format(str(row_num)))
             continue
 
         month = month_from_date(row[0])
