@@ -27,8 +27,7 @@ class DetailedReplacement(object):
             self.date = None
         else:
             dt = datetime.strptime(date_str, "%m/%d/%Y")
-            dt.replace(second=0, minute=0, hour=0)
-            self.date = dt
+            self.date = dt.replace(second=0, minute=0, hour=0)
 
         self.position = config_dict.get("position", None)
         self.quantity = config_dict.get("quantity", None)
