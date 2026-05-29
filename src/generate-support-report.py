@@ -87,6 +87,31 @@ class Project:
         self.total_hours_row = None
         self.total_charges_row = None
 
+class DataRow:
+    def __init__(self, row, column_indices):
+        self._row = row
+        self._indices = column_indices
+    
+    @property
+    def work_date(self):
+        return self._row[self._indices['work_date']]
+    
+    @property
+    def description(self):
+        return self._row[self._indices['description']]
+    
+    @property
+    def quantity(self):
+        return self._row[self._indices['quantity']]
+    
+    @property
+    def position(self):
+        return self._row[self._indices['position']]
+    
+    @property
+    def project(self):
+        return self._row[self._indices['project']]
+
 WorkItem = namedtuple("WorkItem", ["date", "hours", "description", "position"])
 WorkMonth = namedtuple("WorkMonth", ["month", "projects"])
 
@@ -152,27 +177,27 @@ def project_name_replaced(config, project_name):
         return project_name
 
 def project_with_replacements(config, data_row):
-    project_name = project_name_replaced(config, data_row[5])
+    project_name = project_name_replaced(config, data_row.project)
 
     return Project(project_name)
 
 def work_item_with_replacements(config, data_row):
     try:
-        position_name = config.position_map[data_row[4]]
+        position_name = config.position_map[data_row.position]
     except KeyError:
-        position_name = data_row[4]
+        position_name = data_row.position
 
     description = description_with_replacements(
         config.description_replacements,
         config.detailed_replacements,
-        data_row[3],
-        data_row[0],
+        data_row.description,
+        data_row.work_date,
         position_name,
-        float(data_row[2]),
+        float(data_row.quantity),
         config.regex_enabled
     )
 
-    return WorkItem(data_row[0], float(data_row[2]), description, position_name)
+    return WorkItem(data_row.work_date, float(data_row.quantity), description, position_name)
 
 def substitute_groups(match, output_replacement):
     groups = (match.group(0),) + match.groups()
@@ -221,34 +246,80 @@ def description_with_replacements(
 
     return repl
 
+def determine_column_indices(header_row):
+    header_lower = [str(h).strip().lower() if h else '' for h in header_row]
+    
+    default_indices = {
+        'work_date': 0,
+        'quantity': 2,
+        'description': 3,
+        'position': 4,
+        'project': 5,
+        "ref_key": 6
+    }
+    
+    header_map = {
+        'work_date': ['ALC Work Date'],
+        'quantity': ['Total quantity'],
+        'description': ['Name'],
+        'position': ['Position'],
+        'project': ['CO Object Name'],
+        "ref_key": ['Reference Key']
+    }
+    
+    column_indices = {}
+    for field, possible_names in header_map.items():
+        found_index = None
+        for name in possible_names:
+            try:
+                found_index = header_lower.index(name.lower())
+                break
+            except ValueError:
+                continue
+        
+        column_indices[field] = found_index if found_index is not None else default_indices[field]
+        if found_index is not None:
+            print(f"Found column '{field}' at index {found_index} with header '{header_row[found_index]}'")
+        else:
+            print(f"Column '{field}' not found in headers, using default index {default_indices[field]}")
+    
+    return column_indices
+
 def read_input(input_spreadsheet, config):
     wb = load_workbook(input_spreadsheet)
     ws = wb.active
     iter = ws.iter_rows(values_only=True)
 
+    header_row = next(iter, None)
+    if header_row is None:
+        raise ValueError("Input spreadsheet is empty")
+    
+    column_indices = determine_column_indices(header_row)
+
     projects = {}
     work_months = {}
     row_num = 1
-    for row in iter_skip(iter):
+    for row in iter:
+        data_row = DataRow(row, column_indices)
         row_num += 1
-        if not row[0]:
+        if not data_row.work_date:
             print("WARNING: skipped row {} because there was no Work Date".format(str(row_num)))
             continue
-        if not row[2]:
+        if not data_row.quantity:
             print("WARNING: skipped row {} because there was no Quantity".format(str(row_num)))
             continue
-        if not row[4]:
+        if not data_row.position:
             print("WARNING: skipped row {} because there was no Position".format(str(row_num)))
             continue
-        if not row[5]:
+        if not data_row.project:
             print("WARNING: skipped row {} because there was no Project".format(str(row_num)))
             continue
-        if not row[5].casefold() in (project_name.casefold() for project_name in config.project_map.keys()):
+        if not data_row.project.casefold() in (project_name.casefold() for project_name in config.project_map.keys()):
             print("WARNING: skipped row {} because the project is not included in the config file".format(str(row_num)))
             continue
 
-        month = month_from_date(row[0])
-        month_project_name_tuple = (month, project_name_replaced(config, row[5]))
+        month = month_from_date(data_row.work_date)
+        month_project_name_tuple = (month, project_name_replaced(config, data_row.project))
 
         try:
             work_month = work_months[month]
@@ -259,11 +330,11 @@ def read_input(input_spreadsheet, config):
         try:
             project = projects[month_project_name_tuple]
         except KeyError:
-            project = project_with_replacements(config, row)
+            project = project_with_replacements(config, data_row)
             projects[month_project_name_tuple] = project
             work_month.projects[project.name] = project
 
-        work_item = work_item_with_replacements(config, row)
+        work_item = work_item_with_replacements(config, data_row)
         project.work_items.append(work_item)
 
     position_names = list(config.charge_rates.keys())
