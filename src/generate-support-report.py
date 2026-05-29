@@ -78,7 +78,7 @@ class ConfigSettings:
             self.monthly_credits = config_data["monthly-credits"]
 
     def __str__(self):
-        return str(self.project_map) + str(self.position_map) + str(self.charge_rates) + str(self.description_replacements)
+        return str(self.project_map) + str(self.position_map) + str(self.charge_rates) + str(self.description_replacements) + str(self.detailed_replacements) + str(self.monthly_credits) + str(self.comment_overrides)
 
 class Project:
     def __init__(self, name):
