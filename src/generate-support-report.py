@@ -77,6 +77,11 @@ class ConfigSettings:
         else:
             self.monthly_credits = config_data["monthly-credits"]
 
+        if "comment-overrides" not in config_data or not config_data["comment-overrides"]:
+            self.comment_overrides = {}
+        else:
+            self.comment_overrides = config_data["comment-overrides"]
+
     def __str__(self):
         return str(self.project_map) + str(self.position_map) + str(self.charge_rates) + str(self.description_replacements) + str(self.detailed_replacements) + str(self.monthly_credits) + str(self.comment_overrides)
 
@@ -111,6 +116,10 @@ class DataRow:
     @property
     def project(self):
         return self._row[self._indices['project']]
+    
+    @property
+    def ref_key(self):
+        return self._row[self._indices['ref_key']]
 
 WorkItem = namedtuple("WorkItem", ["date", "hours", "description", "position"])
 WorkMonth = namedtuple("WorkMonth", ["month", "projects"])
@@ -181,6 +190,13 @@ def project_with_replacements(config, data_row):
 
     return Project(project_name)
 
+def apply_comment_override_by_reference_key(description, ref_key, comment_overrides):
+    if ref_key is not None:
+        ref_key_str = str(ref_key)
+        if ref_key_str in comment_overrides:
+            return comment_overrides[ref_key_str]
+    return description
+
 def work_item_with_replacements(config, data_row):
     try:
         position_name = config.position_map[data_row.position]
@@ -196,6 +212,8 @@ def work_item_with_replacements(config, data_row):
         float(data_row.quantity),
         config.regex_enabled
     )
+
+    description = apply_comment_override_by_reference_key(description, data_row.ref_key, config.comment_overrides)
 
     return WorkItem(data_row.work_date, float(data_row.quantity), description, position_name)
 

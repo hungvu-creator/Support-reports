@@ -29,3 +29,6 @@ use-regex: true
 monthly-credits:
    "03-2025": "10000"
    "04-2025": "0"
+comment-overrides:
+    "7949900000009": "New SLM Overhead comment"
+    "7949900000008": "New PMO comment"
