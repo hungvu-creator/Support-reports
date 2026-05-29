@@ -233,11 +233,11 @@ def description_with_replacements(
 
     if regex_enabled:
         repl = description_with_regex_replacements(description_replacements, description)
-
-    try:
-        repl = config.description_replacements[description]
-    except KeyError:
-        repl = description
+    else:
+        try:
+            repl = description_replacements[description]
+        except KeyError:
+            repl = description
 
     detailed_replacer = next((d for d in detailed_replacements if d.test(date, position, quantity, repl)), None)
 
