@@ -9,7 +9,7 @@ import sys
 import re
 import datetime
 
-from collections import namedtuple
+from collections import defaultdict, namedtuple
 from openpyxl import load_workbook
 from datetime import datetime
 from xlsxwriter import Workbook
@@ -93,9 +93,14 @@ class Project:
         self.total_charges_row = None
 
 class DataRow:
-    def __init__(self, row, column_indices):
-        self._row = row
+    def __init__(self, row, row_num, column_indices):
+        self._row = list(row)
+        self._row_num = row_num
         self._indices = column_indices
+
+    @property
+    def row_num(self):
+        return self._row_num
     
     @property
     def work_date(self):
@@ -107,7 +112,10 @@ class DataRow:
     
     @property
     def quantity(self):
-        return self._row[self._indices['quantity']]
+        try:
+            return float(self._row[self._indices['quantity']])
+        except (TypeError, ValueError):
+            return None
     
     @property
     def position(self):
@@ -120,6 +128,11 @@ class DataRow:
     @property
     def ref_key(self):
         return self._row[self._indices['ref_key']]
+
+    def with_description(self, description):
+        new_row = list(self._row)
+        new_row[self._indices['description']] = description
+        return DataRow(new_row, self._row_num, self._indices)
 
 WorkItem = namedtuple("WorkItem", ["date", "hours", "description", "position"])
 WorkMonth = namedtuple("WorkMonth", ["month", "projects"])
@@ -209,13 +222,13 @@ def work_item_with_replacements(config, data_row):
         data_row.description,
         data_row.work_date,
         position_name,
-        float(data_row.quantity),
+        data_row.quantity,
         config.regex_enabled
     )
 
     description = apply_comment_override_by_reference_key(description, data_row.ref_key, config.comment_overrides)
 
-    return WorkItem(data_row.work_date, float(data_row.quantity), description, position_name)
+    return WorkItem(data_row.work_date, data_row.quantity, description, position_name)
 
 def substitute_groups(match, output_replacement):
     groups = (match.group(0),) + match.groups()
@@ -303,6 +316,96 @@ def determine_column_indices(header_row):
     
     return column_indices
 
+def group_rows_for_zero_out_processing(data_rows):
+    blank_description_rows = defaultdict(list)
+    zero_out_groups = defaultdict(lambda: {"positive": [], "negative": []})
+
+    for data_row in data_rows:
+        quantity = data_row.quantity
+        if quantity is None or quantity == 0:
+            continue
+
+        zero_out_key = (
+            data_row.work_date,
+            data_row.position,
+            data_row.project,
+            data_row.description,
+            abs(quantity)
+        )
+        if quantity > 0:
+            zero_out_groups[zero_out_key]["positive"].append(data_row)
+
+            if is_blank_description(data_row.description):
+                blank_description_key = (
+                    data_row.work_date,
+                    data_row.position,
+                    data_row.project,
+                    quantity
+                )
+                blank_description_rows[blank_description_key].append(data_row)
+        else:
+            zero_out_groups[zero_out_key]["negative"].append(data_row)
+
+    return zero_out_groups, blank_description_rows
+
+def is_blank_description(description):
+    return description is None or (isinstance(description, str) and description.strip() == "")
+
+def find_zero_out_rows_to_remove(zero_out_groups):
+    rows_to_remove = set()
+    zero_out_matches = []
+
+    for zero_out_key, grouped_entries in zero_out_groups.items():
+        pair_count = min(len(grouped_entries["positive"]), len(grouped_entries["negative"]))
+        if pair_count == 0:
+            continue
+
+        zero_out_matches.append((zero_out_key, pair_count))
+        for pair_index in range(pair_count):
+            positive_entry = grouped_entries["positive"][pair_index]
+            negative_entry = grouped_entries["negative"][pair_index]
+            rows_to_remove.add(positive_entry.row_num)
+            rows_to_remove.add(negative_entry.row_num)
+
+    return rows_to_remove, zero_out_matches
+
+def restore_descriptions_lost_to_zero_out(zero_out_matches, blank_description_rows, rows_to_remove, data_rows_by_row_num):
+    for zero_out_key, pair_count in zero_out_matches:
+        work_date, position, project, description, quantity = zero_out_key
+        if is_blank_description(description):
+            continue
+
+        blank_key = (work_date, position, project, quantity)
+        blank_candidates = blank_description_rows.get(blank_key, [])
+
+        for _ in range(pair_count):
+            blank_entry = next(
+                (candidate for candidate in blank_candidates if candidate.row_num not in rows_to_remove),
+                None
+            )
+            if blank_entry is None:
+                break
+
+            blank_candidates.remove(blank_entry)
+            data_rows_by_row_num[blank_entry.row_num] = blank_entry.with_description(description)
+
+def preprocess_input_rows(data_rows):
+    data_rows_by_row_num = {data_row.row_num: data_row for data_row in data_rows}
+    zero_out_groups, blank_description_rows = group_rows_for_zero_out_processing(data_rows)
+    rows_to_remove, zero_out_matches = find_zero_out_rows_to_remove(zero_out_groups)
+    restore_descriptions_lost_to_zero_out(
+        zero_out_matches,
+        blank_description_rows,
+        rows_to_remove,
+        data_rows_by_row_num
+    )
+
+    return [
+        data_rows_by_row_num[data_row.row_num]
+        for data_row in data_rows
+        if data_row.row_num not in rows_to_remove
+    ]
+
 def read_input(input_spreadsheet, config):
     wb = load_workbook(input_spreadsheet)
     ws = wb.active
@@ -313,27 +416,26 @@ def read_input(input_spreadsheet, config):
         raise ValueError("Input spreadsheet is empty")
     
     column_indices = determine_column_indices(header_row)
+    data_rows = [DataRow(row, row_num, column_indices) for row_num, row in enumerate(iter, start=2)]
+    data_rows = preprocess_input_rows(data_rows)
 
     projects = {}
     work_months = {}
-    row_num = 1
-    for row in iter:
-        data_row = DataRow(row, column_indices)
-        row_num += 1
+    for data_row in data_rows:
         if not data_row.work_date:
-            print("WARNING: skipped row {} because there was no Work Date".format(str(row_num)))
+            print("WARNING: skipped row {} because there was no Work Date".format(str(data_row.row_num)))
             continue
         if not data_row.quantity:
-            print("WARNING: skipped row {} because there was no Quantity".format(str(row_num)))
+            print("WARNING: skipped row {} because there was no Quantity".format(str(data_row.row_num)))
             continue
         if not data_row.position:
-            print("WARNING: skipped row {} because there was no Position".format(str(row_num)))
+            print("WARNING: skipped row {} because there was no Position".format(str(data_row.row_num)))
             continue
         if not data_row.project:
-            print("WARNING: skipped row {} because there was no Project".format(str(row_num)))
+            print("WARNING: skipped row {} because there was no Project".format(str(data_row.row_num)))
             continue
         if not data_row.project.casefold() in (project_name.casefold() for project_name in config.project_map.keys()):
-            print("WARNING: skipped row {} because the project is not included in the config file".format(str(row_num)))
+            print("WARNING: skipped row {} because the project is not included in the config file".format(str(data_row.row_num)))
             continue
 
         month = month_from_date(data_row.work_date)
