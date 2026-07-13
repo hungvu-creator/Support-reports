@@ -1,0 +1,35 @@
+project-map:
+  "Variable Support (T&M)": "INM-001083.20.10 T&M Support"
+position-map:
+  "Intermediate Software Developer": EngI
+  "Intermediate Software Developer II": EngI
+  "Senior Systems Designer/Section Head": EngS
+  "Junior Software Developer": EngJ
+  "Entry Level Software Developer": EngJ
+  "Entry Level Systems Designer": EngJ
+  "Senior Systems Designer": EngS
+  "Senior Software Developer": EngS
+  "Senior Software Architect": EngS
+  "Software Solutions Architect": EngS
+  "Systems Engineering Architect/Section Le": EngS
+  "Engineering Associate": TO
+charge-rates:
+  "EngJ": 136
+  "EngI": 182
+  "EngS": 227
+description-replacements: {}
+detailed-replacements:
+  - date: "06/06/2025"
+    position: "EngS"
+    quantity: 1.0
+    description: ""
+    replacement-description: "IRISINFSUP-261"
+monthly-credits:
+  "03-2025": 37315.5
+employee-rate-overrides:
+ "Bonilla, Kyle":
+    - from: "01/01/2025"
+      to: "03/31/2025"
+      bill-as: EngI
+    - from: "04/01/2025"
+      bill-as: EngS

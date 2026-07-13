@@ -50,6 +50,29 @@ class DetailedReplacement(object):
 
         return True
 
+class EmployeeRateOverride:
+    """One effective-date window for a specific employee."""
+
+    def __init__(self, rule_dict):
+        from_str = rule_dict.get("from")
+        to_str = rule_dict.get("to", None)
+        if from_str is None:
+            raise ValueError("employee-rate-overrides rule missing 'from' date")
+        self.from_date = datetime.strptime(from_str, "%m/%d/%Y").replace(hour=0, minute=0, second=0)
+        self.to_date = datetime.strptime(to_str, "%m/%d/%Y").replace(hour=23, minute=59, second=59) if to_str else None
+        self.bill_as = rule_dict["bill-as"]
+
+    def applies(self, work_date):
+        if work_date is None:
+            return False
+        dt = work_date if isinstance(work_date, datetime) else datetime(work_date.year, work_date.month, work_date.day)
+        if dt < self.from_date:
+            return False
+        if self.to_date is not None and dt > self.to_date:
+            return False
+        return True
+
+
 class ConfigSettings:
     def __init__(self, config_data, regex_enabled_cli_flag):
         self.project_map = config_data["project-map"]
@@ -82,6 +105,12 @@ class ConfigSettings:
         else:
             self.comment_overrides = config_data["comment-overrides"]
 
+        raw_overrides = config_data.get("employee-rate-overrides") or {}
+        self.employee_rate_overrides = {
+            employee: [EmployeeRateOverride(rule) for rule in rules]
+            for employee, rules in raw_overrides.items()
+        }
+
     def __str__(self):
         return str(self.project_map) + str(self.position_map) + str(self.charge_rates) + str(self.description_replacements) + str(self.detailed_replacements) + str(self.monthly_credits) + str(self.comment_overrides)
 
@@ -101,6 +130,11 @@ class DataRow:
     @property
     def row_num(self):
         return self._row_num
+
+    @property
+    def employee(self):
+        val = self._row[self._indices['employee']]
+        return str(val).strip() if val is not None else None
     
     @property
     def work_date(self):
@@ -210,11 +244,20 @@ def apply_comment_override_by_reference_key(description, ref_key, comment_overri
             return comment_overrides[ref_key_str]
     return description
 
-def work_item_with_replacements(config, data_row):
+def resolve_position(config, employee, work_date, position):
+    """Return billing category, checking employee-specific overrides before position-map."""
+    if employee and employee in config.employee_rate_overrides:
+        for override in config.employee_rate_overrides[employee]:
+            if override.applies(work_date):
+                return override.bill_as
     try:
-        position_name = config.position_map[data_row.position]
+        return config.position_map[position]
     except KeyError:
-        position_name = data_row.position
+        return position
+
+
+def work_item_with_replacements(config, data_row):
+    position_name = resolve_position(config, data_row.employee, data_row.work_date, data_row.position)
 
     description = description_with_replacements(
         config.description_replacements,
@@ -282,6 +325,7 @@ def determine_column_indices(header_row):
     
     default_indices = {
         'work_date': 0,
+        'employee': 1,
         'quantity': 2,
         'description': 3,
         'position': 4,
@@ -291,6 +335,7 @@ def determine_column_indices(header_row):
     
     header_map = {
         'work_date': ['ALC Work Date'],
+        'employee': ['Employee/Subcontractor Name', 'Employee Name', 'Employee'],
         'quantity': ['Total quantity'],
         'description': ['Name'],
         'position': ['Position'],
@@ -393,6 +438,10 @@ def preprocess_input_rows(data_rows):
     data_rows_by_row_num = {data_row.row_num: data_row for data_row in data_rows}
     zero_out_groups, blank_description_rows = group_rows_for_zero_out_processing(data_rows)
     rows_to_remove, zero_out_matches = find_zero_out_rows_to_remove(zero_out_groups)
+    print("Identified {} pairs of rows to zero out, affecting {} total rows".format(len(zero_out_matches), len(rows_to_remove)))
+    print("""Zero out matches (work_date, position, project, description, quantity) and pair counts:""")
+    for zero_out_key, pair_count in zero_out_matches:
+        print("  {}: {}".format(zero_out_key, pair_count))
     restore_descriptions_lost_to_zero_out(
         zero_out_matches,
         blank_description_rows,

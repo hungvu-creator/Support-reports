@@ -1,0 +1,66 @@
+project-map:
+  "Billable Inmarsat SBS ENG Support": "INM-001138.10.30 - SBS,AERO Support"
+  "Billable AERO ENG Support": "INM-001138.10.30 - SBS,AERO Support"
+  "Billable RFS ENG Support": "INM-001138.10.30 - RFS Support"
+  "Billable SLM Support": "INM-001138.20.30 - SLM Support"
+position-map:
+  "Intermediate Software Developer": EngI
+  "Intermediate Software Developer II": EngI
+  "Intermediate Systems Designer II": EngI
+  "Senior Systems Designer/Section Head": EngS
+  "Junior Software Developer": EngJ
+  "Junior Systems Designer": EngJ
+  "Entry Level Software Developer": EngJ
+  "Entry Level Systems Designer": EngJ
+  "Senior Systems Designer": EngS
+  "Senior Software Developer": EngS
+  "Senior Software Architect": EngS
+  "Software Solutions Architect": EngS
+  "Systems Engineering Architect/Section Le": EngS
+  "Engineering Associate": TO
+charge-rates:
+  "EngJ": 140
+  "EngI": 187
+  "EngS": 234
+description-replacements: {}
+#detailed-replacements:
+#  - date: "06/06/2025"
+#    position: "EngS"
+#    quantity: 1.0
+#    description: ""
+#    replacement-description: "IRISINFSUP-261"
+comment-overrides:
+    "000007949900000015": "GXRRMSUP-629 : Support call"
+    "000007949900000028": "GXRRMSUP-640 : Support call"
+    "000007949300000033": "IRISINFSUP-316 - overran from SBS2.0"
+    "000007949300000032": "IRISINFSUP-321 - overran from SBS2.0"
+    "000007949300000031": "IRISINFSUP-320 - overran from SBS2.0"
+    "000007949300000034": "IRISINFSUP-317 - overran from SBS2.0"
+    "000007949500000071": "VERDB-54"
+monthly-credits:
+  "01-2026": 291812
+
+# Employee-specific effective-dated billing category overrides.
+# Use this when an employee is promoted mid-period so past months
+# are not retroactively re-rated to their new title.
+# 'from' and 'to' are inclusive. Omit 'to' for open-ended (still active).
+# 'bill-as' must match a key in charge-rates (EngJ, EngI, EngS, etc.)
+employee-rate-overrides:
+ "Boisvert, Michael":
+    - from: "01/01/2026"
+      to: "06/30/2026"
+      bill-as: EngJ
+    - from: "07/01/2026"
+      bill-as: EngI
+ "Ord, Gregory":
+    - from: "01/01/2026"
+      to: "06/30/2026"
+      bill-as: EngJ
+    - from: "07/01/2026"
+      bill-as: EngI
+ "Keates, Graeme":
+    - from: "01/01/2026"
+      to: "06/30/2026"
+      bill-as: EngJ
+    - from: "07/01/2026"
+      bill-as: EngI

@@ -5,6 +5,17 @@ project-map:
   "SLM Overhead": "SLM Overhead (4001019 0110)"
   "PMO": "PMO"
   "Billable AGGW IRIS ENG Support": "AGGW IRIS ENG Support ()"
+  "Billable Inmarsat SBS ENG Support": "Inmarsat SBS ENG Support ()"
+  "24/7 Support )Aero,INM SBS, China SBS)": "24-7 Support ()"
+  "6.1a Support Infrastructure": "6.1a Support Infrastructure ()"
+  "Billable RFS ENG Support": "RFS ENG Support ()"
+  "24/7 Aero,INM SBS, China SBS, SBS 2.0": "24- 7 Aero,INM SBS, China SBS, SBS 2.0 ()"
+  "SLM 2.6 Enhancements - RLM": "SLM 2.6 Enhancements - RLM ()"
+  "Billable SLM Support": "SLM Support ()"
+  "Fixed Fee Support": "Fixed Fee Support ()"
+  "6.1b Fixed 24/7 Support": "6.1b Fixed 24 7 Support ()"
+  "Billable Support": "Billable Support ()"
+
 position-map:
   "Intermediate Software Developer": EngI
   "Intermediate Software Developer II": EngI

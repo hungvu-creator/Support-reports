@@ -1,0 +1,45 @@
+project-map:
+  "Calian Variable Support T&M": "SBS 2.0 Support 2026"
+position-map:
+  "Intermediate Software Developer": EngI
+  "Intermediate Software Developer II": EngI
+  "Intermediate Systems Designer II": EngI
+  "Senior Systems Designer/Section Head": EngS
+  "Junior Software Developer": EngJ
+  "Junior Systems Designer": EngJ
+  "Entry Level Software Developer": EngJ
+  "Entry Level Systems Designer": EngJ
+  "Senior Systems Designer": EngS
+  "Senior Software Developer": EngS
+  "Senior Software Architect": EngS
+  "Software Solutions Architect": EngS
+  "Systems Engineering Architect/Section Le": EngS
+  "Engineering Associate": TO
+charge-rates:
+  "EngJ": 140
+  "EngI": 187.07
+  "EngS": 234
+description-replacements: {}
+#detailed-replacements:
+#  - date: "06/06/2025"
+#    position: "EngS"
+#    quantity: 1.0
+#    description: ""
+#    replacement-description: "IRISINFSUP-261"
+comment-overrides:
+#    "000007949300000033": "IRISINFSUP-316 - overran from SBS2.0"
+monthly-credits:
+  "05-2026": 50000
+employee-rate-overrides:
+ "Boisvert, Michael":
+    - from: "01/01/2026"
+      to: "06/30/2026"
+      bill-as: EngJ
+    - from: "07/01/2026"
+      bill-as: EngI
+ "Ord, Gregory":
+    - from: "01/01/2026"
+      to: "06/30/2026"
+      bill-as: EngJ
+    - from: "07/01/2026"
+      bill-as: EngI
